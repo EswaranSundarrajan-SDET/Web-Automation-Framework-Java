@@ -21,14 +21,16 @@ Web-Automation-Framework-Java/
     │   └── ui/UiActions.java
     └── test/
         ├── java/com/automation/tests/
-        │   ├── clients/BookingClient.java
         │   ├── pages/LoginPage.java
         │   ├── steps/LoginSteps.java
         │   ├── steps/BookingSteps.java
         │   ├── hooks/TestHooks.java
         │   ├── runners/AutomationTest.java
         │   └── reporting/ExtentListener.java
-        └── resources/features/
+        └── resources/
+            ├── testdata/booking.json
+            ├── testdata/booking-update.json
+            └── features/
             ├── web/login.feature
             └── api/booking.feature
 ```
@@ -40,7 +42,6 @@ Web-Automation-Framework-Java/
 | DriverFactory | Creates and releases one ThreadLocal browser per UI scenario. |
 | UiActions | Explicit waits, click, input, dropdown, hover, alerts, frames, windows, JavaScript and open shadow DOM. |
 | ApiClient | Generic GET, POST, PUT and PATCH requests with headers and optional JSON body; no booking-specific endpoints. |
-| BookingClient | Application-specific booking endpoints and demo token authentication. |
 | LoginPage | Application-specific locators and login actions. |
 | LoginSteps / BookingSteps | Bind Gherkin steps to actions and assertions. |
 | TestHooks | Starts browser for @web scenarios; captures failure screenshots and quits browser. |
@@ -62,8 +63,7 @@ flowchart TD
     U --> W[Selenium WebDriver]
     W --> X[The Internet web application]
     H -->|@api| B[BookingSteps]
-    B --> K[BookingClient]
-    K --> A[Generic ApiClient]
+    B --> A[Generic ApiClient]
     A --> R[REST Assured]
     R --> Y[RESTful Booker service]
     X --> V[Assertions]
@@ -87,20 +87,16 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant S as BookingSteps
-    participant B as BookingClient
     participant A as ApiClient
     participant R as REST Assured
     participant E as RESTful Booker
-    S->>B: Create booking
-    B->>A: POST /booking
+    S->>A: POST /booking
     A->>R: Build isolated request
     R->>E: HTTP request
     E-->>R: JSON response
     R-->>A: Response
-    A-->>B: Response
-    B-->>S: Extract booking ID
-    S->>B: GET booking or authenticated PUT/PATCH
-    B->>A: Send request
+    A-->>S: Response and booking ID
+    S->>A: GET booking or authenticated PUT/PATCH
     A->>R: Execute
     R->>E: HTTP request
     E-->>S: Response through client layers
@@ -151,3 +147,6 @@ Reports: target/cucumber.html, target/cucumber.json, target/extent.html. Failure
 
 ## Current limitations
 This document describes the committed starter implementation, not a verified production release. Compilation and browser/API execution have not been independently verified here. Explicit waits handle transient lookup failures; automatic scenario retry, self-healing locators, centralized exception handling, external JSON test data and Log4j2 remain pending. Public demo endpoints can be unavailable or reset data.
+
+## Common API client
+API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. Automatic retries and centralized exception handling remain pending.
