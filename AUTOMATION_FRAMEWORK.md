@@ -1,0 +1,153 @@
+# Web Automation Framework — Java
+
+## Overview
+Hybrid Web UI and API automation using Java 17, Selenium 4, REST Assured, Cucumber BDD, TestNG, Maven and Extent Reports. No mobile automation.
+
+## Framework structure
+```text
+Web-Automation-Framework-Java/
+├── pom.xml
+├── README.md
+├── AUTOMATION_FRAMEWORK.md
+├── .gitignore
+├── .github/workflows/
+│   ├── web.yml
+│   └── api.yml
+└── src/
+    ├── main/java/com/automation/framework/
+    │   ├── api/ApiClient.java
+    │   ├── config/Config.java
+    │   ├── drivers/DriverFactory.java
+    │   └── ui/UiActions.java
+    └── test/
+        ├── java/com/automation/tests/
+        │   ├── clients/BookingClient.java
+        │   ├── pages/LoginPage.java
+        │   ├── steps/LoginSteps.java
+        │   ├── steps/BookingSteps.java
+        │   ├── hooks/TestHooks.java
+        │   ├── runners/AutomationTest.java
+        │   └── reporting/ExtentListener.java
+        └── resources/features/
+            ├── web/login.feature
+            └── api/booking.feature
+```
+
+## Component responsibilities
+| Component | Responsibility |
+|---|---|
+| Config | Reads JVM system properties with defaults. |
+| DriverFactory | Creates and releases one ThreadLocal browser per UI scenario. |
+| UiActions | Explicit waits, click, input, dropdown, hover, alerts, frames, windows, JavaScript and open shadow DOM. |
+| ApiClient | Generic GET, POST, PUT and PATCH requests with headers and optional JSON body; no booking-specific endpoints. |
+| BookingClient | Application-specific booking endpoints and demo token authentication. |
+| LoginPage | Application-specific locators and login actions. |
+| LoginSteps / BookingSteps | Bind Gherkin steps to actions and assertions. |
+| TestHooks | Starts browser for @web scenarios; captures failure screenshots and quits browser. |
+| AutomationTest | Cucumber TestNG runner with parallel data provider. |
+| ExtentListener | Cucumber event listener for scenario and step reporting. |
+| web.yml / api.yml | Separate GitHub Actions workflows and report uploads. |
+| pom.xml | Dependencies, Java compiler and Maven Surefire configuration. |
+
+## Architecture
+```mermaid
+flowchart TD
+    M[Maven Surefire] --> T[TestNG runner]
+    T --> C[Cucumber scenarios]
+    C --> H{Scenario tag}
+    H -->|@web| D[Before hook: start browser]
+    D --> S[LoginSteps]
+    S --> P[LoginPage]
+    P --> U[UiActions]
+    U --> W[Selenium WebDriver]
+    W --> X[The Internet web application]
+    H -->|@api| B[BookingSteps]
+    B --> K[BookingClient]
+    K --> A[Generic ApiClient]
+    A --> R[REST Assured]
+    R --> Y[RESTful Booker service]
+    X --> V[Assertions]
+    Y --> V
+    V --> Z[Scenario completion]
+    Z --> Q[UI only: screenshot on failure and quit]
+    Z --> E[Cucumber and Extent reporting]
+```
+
+## Web UI execution flow
+1. Maven Surefire invokes the TestNG Cucumber runner.
+2. Cucumber selects scenarios using tags and creates scenario-specific step objects.
+3. The @Before("@web") hook creates the browser in ThreadLocal.
+4. LoginSteps creates LoginPage, which uses UiActions and the current driver.
+5. Selenium opens the login page, enters credentials and submits.
+6. TestNG assertions verify the visible result message.
+7. The @After("@web") hook attaches a screenshot on failure and quits the browser in a finally block.
+8. Cucumber and Extent listeners record execution results.
+
+## API execution flow
+```mermaid
+sequenceDiagram
+    participant S as BookingSteps
+    participant B as BookingClient
+    participant A as ApiClient
+    participant R as REST Assured
+    participant E as RESTful Booker
+    S->>B: Create booking
+    B->>A: POST /booking
+    A->>R: Build isolated request
+    R->>E: HTTP request
+    E-->>R: JSON response
+    R-->>A: Response
+    A-->>B: Response
+    B-->>S: Extract booking ID
+    S->>B: GET booking or authenticated PUT/PATCH
+    B->>A: Send request
+    A->>R: Execute
+    R->>E: HTTP request
+    E-->>S: Response through client layers
+    S->>S: Assert status and booking name
+```
+Each API scenario creates its own booking. PUT/PATCH obtain a demo authentication token and send it in a Cookie header. API-only scenarios do not start a browser. DELETE is excluded; demo bookings are not cleaned up by this suite.
+
+## Parallel execution
+```mermaid
+flowchart TD
+    T[TestNG parallel DataProvider] --> W1[Worker 1: UI scenario]
+    T --> W2[Worker 2: UI scenario]
+    T --> W3[Worker 3: API scenario]
+    T --> W4[Worker 4: API scenario]
+    W1 --> D1[ThreadLocal browser 1]
+    W2 --> D2[ThreadLocal browser 2]
+    W3 --> A1[Independent booking and request]
+    W4 --> A2[Independent booking and request]
+    D1 --> R[Reports]
+    D2 --> R
+    A1 --> R
+    A2 --> R
+```
+Four data-provider threads are configured. DriverFactory removes the ThreadLocal entry after quitting. API requests are constructed independently without changing global REST Assured settings. Parallel runtime behavior still requires verification.
+
+## Configuration and execution
+Prerequisites: Java 17, Maven, and Chrome/Firefox/Edge for UI tests.
+```bash
+mvn clean test
+mvn clean test -Dcucumber.filter.tags="@web"
+mvn clean test -Dcucumber.filter.tags="@api"
+mvn clean test -Dcucumber.filter.tags="@smoke"
+mvn test -Dbrowser=firefox -Dheadless=false
+mvn test -Dtimeout=20
+```
+| Property | Default |
+|---|---|
+| browser | chrome |
+| headless | true |
+| timeout | 15 seconds |
+| web.url | https://the-internet.herokuapp.com |
+| api.url | https://restful-booker.herokuapp.com |
+
+## CI and reporting
+GitHub Actions runs separate web and API workflows on push, pull request and manual dispatch. Each installs Java 17, runs Maven with the relevant tag and uploads HTML reports even after a failed test run.
+
+Reports: target/cucumber.html, target/cucumber.json, target/extent.html. Failure screenshots are attached to Cucumber scenarios.
+
+## Current limitations
+This document describes the committed starter implementation, not a verified production release. Compilation and browser/API execution have not been independently verified here. Explicit waits handle transient lookup failures; automatic scenario retry, self-healing locators, centralized exception handling, external JSON test data and Log4j2 remain pending. Public demo endpoints can be unavailable or reset data.
