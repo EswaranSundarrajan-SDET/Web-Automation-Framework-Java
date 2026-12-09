@@ -56,3 +56,6 @@ flowchart TD
  C --> G[Two TestNG workers]
  D --> H[Two TestNG workers]
 ```
+
+## Expanded UI framework
+UiActions now covers selection, keyboard/mouse, alerts, frames, windows, tables, upload, scrolling, screenshots and nested open shadow roots. WaitHelper centralizes explicit conditions. BasePage shares scenario-local actions. TestDataReader reads JSON/properties. Retry logs through Log4j2; Extent consumes Cucumber image attachments. ControlsPage and controls.feature exercise ten additional demo controls. Local download helper does not transfer remote Grid files. Date picker, custom application widgets, accessibility and visual baselines require additional fixtures. Full exception coverage, scenario retries and dedicated parallel isolation verification remain outstanding.
