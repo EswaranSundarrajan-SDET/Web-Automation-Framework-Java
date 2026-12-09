@@ -25,7 +25,14 @@ Install Java 17, Maven and a supported browser for UI tests.
 
 UI uses the-internet.herokuapp.com; API uses restful-booker.herokuapp.com. Override with web.url and api.url system properties. Public demo services may be unavailable or reset data. API tests create independent bookings; deletion is intentionally excluded. Four parallel scenario threads are configured. API scenarios do not start a browser. Reports: target/cucumber.html and target/extent.html. Separate CI workflows run UI and API.
 
-Explicit waits poll for transient stale elements during lookup; automatic scenario retries and self-healing are not implemented. No mobile automation. Compilation and runtime validation are required.
+Explicit waits poll for transient stale elements during lookup; bounded lookup retries and explicit fallback locators are implemented; whole-scenario retries are not. No mobile automation. Compilation and runtime validation are required.
 
 ## Common API client
-API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. Automatic retries and centralized exception handling remain pending.
+API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. GET retries and shared operation exceptions are implemented. Mutating requests are not automatically retried.
+
+## Resilience
+- Retry.run provides bounded retries with interruption handling and preserves original causes in AutomationException.
+- UI visibleWithFallback(primary, alternatives...) uses explicit waits and retries transient lookup failures. Click itself is not replayed.
+- GET retries transport failures and HTTP 502/503/504; POST, PUT and PATCH are not replayed. Exhausted transient GET responses raise AutomationException.
+- Configure ui.retry.attempts (default 2) and api.retry.attempts (default 3).
+- This is deterministic fallback, not AI-based self-healing. Full action-level exception coverage remains pending.

@@ -146,7 +146,14 @@ GitHub Actions runs separate web and API workflows on push, pull request and man
 Reports: target/cucumber.html, target/cucumber.json, target/extent.html. Failure screenshots are attached to Cucumber scenarios.
 
 ## Current limitations
-This document describes the committed starter implementation, not a verified production release. Compilation and browser/API execution have not been independently verified here. Explicit waits handle transient lookup failures; automatic scenario retry, self-healing locators, centralized exception handling, external JSON test data and Log4j2 remain pending. Public demo endpoints can be unavailable or reset data.
+This document describes the committed starter implementation, not a verified production release. Compilation and browser/API execution have not been independently verified here. Explicit waits handle transient lookup failures; whole-scenario retry, full exception coverage and Log4j2 remain pending. Public demo endpoints can be unavailable or reset data.
 
 ## Common API client
-API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. Automatic retries and centralized exception handling remain pending.
+API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. GET retries and shared operation exceptions are implemented. Mutating requests are not automatically retried.
+
+## Resilience
+- Retry.run provides bounded retries with interruption handling and preserves original causes in AutomationException.
+- UI visibleWithFallback(primary, alternatives...) uses explicit waits and retries transient lookup failures. Click itself is not replayed.
+- GET retries transport failures and HTTP 502/503/504; POST, PUT and PATCH are not replayed. Exhausted transient GET responses raise AutomationException.
+- Configure ui.retry.attempts (default 2) and api.retry.attempts (default 3).
+- This is deterministic fallback, not AI-based self-healing. Full action-level exception coverage remains pending.
