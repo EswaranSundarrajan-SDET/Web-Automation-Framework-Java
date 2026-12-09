@@ -157,3 +157,23 @@ API step definitions call ApiClient directly. No application-specific client cla
 - GET retries transport failures and HTTP 502/503/504; POST, PUT and PATCH are not replayed. Exhausted transient GET responses raise AutomationException.
 - Configure ui.retry.attempts (default 2) and api.retry.attempts (default 3).
 - This is deterministic fallback, not AI-based self-healing. Full action-level exception coverage remains pending.
+
+## Selenium Grid and CI parallel execution
+Local execution remains the default. Start the multi-browser Grid using `docker compose -f docker-compose.grid.yml up -d`. Wait for browser nodes to register at http://localhost:4444/ui before running:
+
+```bash
+mvn clean test -Dcucumber.filter.tags="@web" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=chrome -Dtest.threads=2
+```
+
+Use firefox or edge for other browsers. Stop the Grid using `docker compose -f docker-compose.grid.yml down`. Each node has two slots; overriding CPU-based limits requires sufficient host resources. GitHub Actions runs three independent standalone Grid services via browser matrix, two scenario workers per job, with separate report artifacts. API workflow remains independent. Actual concurrent sessions must be verified in logs; configured capacity alone does not prove overlap.
+
+```mermaid
+flowchart TD
+ A[GitHub Actions] --> B[Chrome Grid job]
+ A --> C[Firefox Grid job]
+ A --> D[Edge Grid job]
+ A --> E[Independent API workflow]
+ B --> F[Two TestNG workers]
+ C --> G[Two TestNG workers]
+ D --> H[Two TestNG workers]
+```

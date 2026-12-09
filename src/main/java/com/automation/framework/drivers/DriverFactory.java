@@ -1,5 +1,9 @@
 package com.automation.framework.drivers;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.remote.RemoteWebDriver;
+import org.openqa.selenium.Capabilities;
+import java.net.URI;
+import java.util.Locale;
 import org.openqa.selenium.chrome.*;
 import org.openqa.selenium.firefox.*;
 import org.openqa.selenium.edge.*;
@@ -11,12 +15,21 @@ public final class DriverFactory {
  public static void start(){
  if(DRIVER.get()!=null) throw new IllegalStateException("Driver already started");
  boolean headless=Boolean.parseBoolean(Config.get("headless","true"));
- WebDriver driver=switch(Config.get("browser","chrome")){
- case "chrome" -> {ChromeOptions o=new ChromeOptions(); if(headless)o.addArguments("--headless=new"); yield new ChromeDriver(o);}
- case "firefox" -> {FirefoxOptions o=new FirefoxOptions(); if(headless)o.addArguments("-headless"); yield new FirefoxDriver(o);}
- case "edge" -> {EdgeOptions o=new EdgeOptions(); if(headless)o.addArguments("--headless=new"); yield new EdgeDriver(o);}
+ String mode=Config.get("execution.mode","local");
+ if(!mode.equals("local")&&!mode.equals("grid"))throw new IllegalArgumentException("Unsupported execution mode: "+mode);
+ boolean remote=mode.equals("grid");
+ WebDriver driver=switch(Config.get("browser","chrome").toLowerCase(Locale.ROOT)){
+ case "chrome" -> {ChromeOptions o=new ChromeOptions(); if(headless)o.addArguments("--headless=new"); yield remote?remote(o):new ChromeDriver(o);}
+ case "firefox" -> {FirefoxOptions o=new FirefoxOptions(); if(headless)o.addArguments("-headless"); yield remote?remote(o):new FirefoxDriver(o);}
+ case "edge" -> {EdgeOptions o=new EdgeOptions(); if(headless)o.addArguments("--headless=new"); yield remote?remote(o):new EdgeDriver(o);}
  default -> throw new IllegalArgumentException("Unsupported browser");};
  DRIVER.set(driver);
+ System.out.printf("Browser started: thread=%d session=%s mode=%s%n",Thread.currentThread().getId(),((RemoteWebDriver)driver).getSessionId(),mode);
+ }
+ /** Creates a separate remote session on the configured Selenium Grid. */
+ private static WebDriver remote(Capabilities options){
+ try{return new RemoteWebDriver(URI.create(Config.get("grid.url","http://localhost:4444")).toURL(),options);}
+ catch(java.net.MalformedURLException e){throw new IllegalArgumentException("Invalid Grid URL",e);}
  }
  /** Returns the current scenario browser. */
  public static WebDriver get(){WebDriver d=DRIVER.get(); if(d==null)throw new IllegalStateException("No browser"); return d;}
