@@ -1,0 +1,17 @@
+Feature: Framework quality checks
+ @web
+ Scenario: Recover a missing primary locator
+  Given I open the framework validation fixture
+  Then fallback locators recover the target
+ @web
+ Scenario: Validate radio and open shadow DOM
+  Given I open the framework validation fixture
+  Then radio and shadow controls work
+ @web @accessibility
+ Scenario: Accessibility audit
+  Given I open the framework validation fixture
+  Then the fixture passes axe accessibility checks
+ @visual
+ Scenario: Approved visual baseline comparison
+  Given I open the framework validation fixture
+  Then the fixture matches its approved visual baseline
