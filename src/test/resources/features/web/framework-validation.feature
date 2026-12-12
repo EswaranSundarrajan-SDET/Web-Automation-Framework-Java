@@ -15,3 +15,12 @@ Feature: Framework quality checks
  Scenario: Approved visual baseline comparison
   Given I open the framework validation fixture
   Then the fixture matches its approved visual baseline
+
+ @web
+ Scenario: Validate advanced controls
+  Given I open the framework validation fixture
+  Then date autocomplete and slider controls work
+ @grid-download
+ Scenario: Validate managed Grid download
+  Given I open the framework validation fixture
+  Then the Grid download contains the expected content

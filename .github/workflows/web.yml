@@ -16,6 +16,7 @@ jobs:
           - 4444:4444
         env:
           SE_NODE_MAX_SESSIONS: 2
+          SE_NODE_ENABLE_MANAGED_DOWNLOADS: "true"
           SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
         options: --shm-size=2g
     steps:
@@ -38,7 +39,7 @@ jobs:
       - name: Install pinned accessibility engine
         run: npm install --no-save --ignore-scripts axe-core@4.10.3
       - name: Execute parallel scenarios on Grid
-        run: mvn -B clean test -Dcucumber.filter.tags="@web" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=${{ matrix.browser }} -Dtest.threads=2
+        run: mvn -B clean test -Dcucumber.filter.tags="@web or @grid-download" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=${{ matrix.browser }} -Dtest.threads=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,3 +48,27 @@ jobs:
             target/*.html
             target/*.json
             target/surefire-reports/
+  summary:
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: web-reports-*
+          path: reports
+      - name: Summarize browser results
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET, os
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              out.write('| Browser | Tests | Failures | Errors | Skipped |\n|---|---:|---:|---:|---:|\n')
+              for browser in ('chrome','firefox','edge'):
+                  paths=list(pathlib.Path('reports/web-reports-'+browser).rglob('TEST-*.xml'))
+                  totals=[0]*4
+                  for p in paths:
+                      root=ET.parse(p).getroot()
+                      for i,k in enumerate(('tests','failures','errors','skipped')):
+                          totals[i]+=int(root.get(k,0))
+                  out.write('| '+browser+' | '+(' | '.join(map(str,totals)) if paths else 'Missing | — | — | —')+' |\n')
+          PY

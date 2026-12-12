@@ -28,7 +28,7 @@ public final class DriverFactory {
  }
  /** Creates a separate remote session on the configured Selenium Grid. */
  private static WebDriver remote(Capabilities options){
- try{return new RemoteWebDriver(URI.create(Config.get("grid.url","http://localhost:4444")).toURL(),options);}
+ try{org.openqa.selenium.MutableCapabilities capabilities=new org.openqa.selenium.MutableCapabilities(options);capabilities.setCapability("se:downloadsEnabled",true);return new RemoteWebDriver(URI.create(Config.get("grid.url","http://localhost:4444")).toURL(),capabilities);}
  catch(java.net.MalformedURLException e){throw new IllegalArgumentException("Invalid Grid URL",e);}
  }
  /** Returns the current scenario browser. */

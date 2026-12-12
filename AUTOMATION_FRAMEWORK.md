@@ -183,3 +183,6 @@ UiActions now covers selection, keyboard/mouse, alerts, frames, windows, tables,
 
 ## Quality validation
 The existing control suite is supplemented by deterministic radio, shadow DOM and fallback locator scenarios. FrameworkValidationTest checks retry recovery, exhaustion, permanent failures and screenshot comparison. CI installs axe-core 4.10.3 and runs the accessibility fixture. Local accessibility execution requires `npm install --no-save --ignore-scripts axe-core@4.10.3`. Visual regression is opt-in via `mvn test -Dcucumber.filter.tags="@visual"`; place a reviewed screenshot for the selected browser in visual-baselines/<browser>.png. Baselines are never automatically approved. This pixel comparator requires stable viewport, fonts and browser versions. Additional controls, full exception coverage and real concurrency verification remain outstanding.
+
+### Advanced controls and Grid downloads
+AdvancedControls supports native date inputs, exact autocomplete options and keyboard range controls. Managed Grid downloads require se:downloadsEnabled and a Grid node with managed downloads enabled. The @grid-download scenario validates downloaded content; CI includes it and publishes a consolidated browser test-count summary. Visual baseline approval remains manual. Custom calendars and application-specific controls require page-level adapters.
