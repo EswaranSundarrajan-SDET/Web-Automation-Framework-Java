@@ -40,14 +40,34 @@ jobs:
         run: npm install --no-save --ignore-scripts axe-core@4.10.3
       - name: Execute parallel scenarios on Grid
         run: mvn -B clean test -Dcucumber.filter.tags="@web or @grid-download" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=${{ matrix.browser }} -Dtest.threads=2 -Dverify.grid.parallel=true
+      - name: Validate report and render screenshot
+        run: |
+          test -s target/extent.html
+          mkdir -p target/report-preview
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node -e "const {chromium}=require('playwright'); (async()=>{const b=await chromium.launch();try{const p=await b.newPage();await p.goto('file://'+process.cwd()+'/target/extent.html');await p.screenshot({path:'target/report-preview/extent.png',fullPage:true});if(!(await p.locator('body').innerText()).trim())throw Error('Empty report');}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)})"
+      - name: Preserve regression reports
+        run: cp -r target regression-target
+      - name: Capture visual candidate
+        run: mvn -B test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-images-${{ matrix.browser }}
+          path: |
+            target/report-preview/
+            target/visual-candidates/
+      - name: Validate repeated session cleanup
+        run: mvn -B test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: web-reports-${{ matrix.browser }}
           path: |
-            target/*.html
-            target/*.json
-            target/surefire-reports/
+            regression-target/*.html
+            regression-target/*.json
+            regression-target/surefire-reports/
   summary:
     if: always()
     needs: test
