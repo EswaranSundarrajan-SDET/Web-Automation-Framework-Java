@@ -12,7 +12,7 @@ public class ScenarioRetry implements IRetryAnalyzer {
  for(Object parameter:result.getParameters())if(parameter instanceof PickleWrapper wrapper){
  var pickle=wrapper.getPickle();
  if(!pickle.getTags().contains("@retryable"))return false;
- String key=pickle.getUri()+":"+pickle.getLocation().getLine();
+ String key=pickle.getUri()+":"+pickle.getLine();
  int attempt=attempts.computeIfAbsent(key,k->new AtomicInteger()).incrementAndGet();
  if(attempt<=max){System.out.println("Retrying scenario "+key+" attempt "+attempt);return true;}
  }
