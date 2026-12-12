@@ -24,3 +24,8 @@ Feature: Framework quality checks
  Scenario: Validate managed Grid download
   Given I open the framework validation fixture
   Then the Grid download contains the expected content
+
+ @visual-candidate
+ Scenario: Capture candidate for human approval
+  Given I open the framework validation fixture
+  Then I capture a visual baseline candidate

@@ -65,3 +65,6 @@ The existing control suite is supplemented by deterministic radio, shadow DOM an
 
 ### Advanced controls and Grid downloads
 AdvancedControls supports native date inputs, exact autocomplete options and keyboard range controls. Managed Grid downloads require se:downloadsEnabled and a Grid node with managed downloads enabled. The @grid-download scenario validates downloaded content; CI includes it and publishes a consolidated browser test-count summary. Visual baseline approval remains manual. Custom calendars and application-specific controls require page-level adapters.
+
+### Remaining reliability features
+UI action boundaries now preserve exception causes using ExceptionHandler. Scenario retry defaults to zero; explicitly tag a safe scenario @retryable and pass -Dscenario.retry.count=1 (maximum two). Do not retry non-idempotent scenarios. ParallelGridTest uses two worker threads and barriers to assert simultaneous independent session IDs; CI enables it. Docker Compose enables managed downloads. Capture visual candidates with `mvn test -Dcucumber.filter.tags="@visual-candidate"`, review target/visual-candidates/<browser>.png, then copy an approved candidate to visual-baselines/<browser>.png. No baseline is automatically approved.
