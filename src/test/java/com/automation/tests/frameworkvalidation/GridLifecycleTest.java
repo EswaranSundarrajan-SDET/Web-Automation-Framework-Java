@@ -58,6 +58,11 @@ public class GridLifecycleTest {
             }
             Assert.expectThrows(IllegalStateException.class, DriverFactory::get);
             Assert.assertEquals(awaitIdle(), slots, "Grid capacity changed after cycle " + i);
+            if (i % 10 == 0 || i == cycles) {
+                var usage = java.lang.management.ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+                System.out.printf("cycle=%d idle=%d heapUsedMiB=%d threads=%d%n", i, slots,
+                        usage.getUsed() / 1048576, java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount());
+            }
         }
         System.out.printf("Lifecycle verified: %d distinct sessions, %d idle slots%n", sessions.size(), slots);
     }

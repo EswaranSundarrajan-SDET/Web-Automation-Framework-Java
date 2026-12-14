@@ -12,14 +12,30 @@ public class QualitySteps {
  @Given("I open the framework validation fixture") public void fixture(){
  WebDriver d=DriverFactory.get();ui=new UiActions(d);
  d.manage().window().setSize(new Dimension(1280,900));
- String html="<html lang='en'><head><title>Fixture</title></head><body><main><h1>Controls</h1><label>Choice<input id='radio' type='radio'></label><button id='replacement'>Action</button><div id='host'></div><label>Date<input id='date' type='date'></label><label>Search<input id='search'></label><button id='suggestion' onclick=\"document.getElementById('search').value='Apple'\">Apple</button><label>Range<input id='range' type='range' min='0' max='10' value='0'></label><a id='download' download='fixture.txt' href='data:text/plain,fixture'>Download</a><script>document.querySelector('#host').attachShadow({mode:'open'}).innerHTML='<button id=inner>Shadow</button>';</script></main></body></html>";
- d.get("data:text/html;base64,"+Base64.getEncoder().encodeToString(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+ try(var input=QualitySteps.class.getResourceAsStream("/fixtures/controls.html")){
+ if(input==null)throw new IllegalStateException("Missing fixture");
+ d.get("data:text/html;base64,"+Base64.getEncoder().encodeToString(input.readAllBytes()));
+ }catch(java.io.IOException error){throw new java.io.UncheckedIOException(error);}
  }
- @Then("fallback locators recover the target") public void fallback(){Assert.assertEquals(ui.visibleWithFallback(By.id("missing"),By.id("replacement")).getText(),"Action");}
+ @Then("fallback locators recover the target") public void fallback(){Assert.assertEquals(ui.visibleWithFallback(By.id("missing"),By.id("replacement")).getText(),"Action");
+ ui.script("""
+ const old = document.getElementById('replacement');
+ old.disabled = true;
+ window.clicks = 0;
+ setTimeout(() => {
+   const next = old.cloneNode(true);
+   next.disabled = false;
+   next.onclick = () => window.clicks++;
+   old.replaceWith(next);
+ }, 200);
+ """);
+ ui.clickWithFallback(By.id("missing"),By.id("replacement"));
+ Assert.assertEquals(((Number)ui.script("return window.clicks")).intValue(),1);
+ }
  @Then("radio and shadow controls work") public void controls(){ui.radio(By.id("radio"));Assert.assertTrue(ui.selected(By.id("radio")));Assert.assertEquals(ui.shadow(By.id("host"),By.cssSelector("#inner")).getText(),"Shadow");}
  @Then("the fixture passes axe accessibility checks") public void accessibility()throws Exception{String source=Files.readString(Path.of(System.getProperty("axe.path","node_modules/axe-core/axe.min.js")));Map<?,?> result=AccessibilityHelper.scan(DriverFactory.get(),source);Assert.assertTrue(((List<?>)result.get("violations")).isEmpty(),String.valueOf(result.get("violations")));}
- @Then("the fixture matches its visual reference") public void visual()throws Exception{Path baseline=Path.of(System.getProperty("visual.reference.dir","visual-baselines"),System.getProperty("browser","chrome")+".png");Assert.assertTrue(Files.isRegularFile(baseline),"Visual reference missing: "+baseline);
- double threshold=Double.parseDouble(System.getProperty("visual.threshold","0.01"));
+ @Then("the fixture matches its approved visual baseline") public void visual()throws Exception{Path baseline=Path.of("visual-baselines",System.getProperty("browser","chrome")+".png");Assert.assertTrue(Files.isRegularFile(baseline),"Visual reference missing: "+baseline);
+ double threshold=Double.parseDouble(System.getProperty("visual.threshold","0.0001"));
  if(!(threshold>=0 && threshold<1))throw new IllegalArgumentException("visual.threshold must be in [0,1)");
  byte[] actual=ui.screenshot();
  double difference=VisualHelper.difference(Files.readAllBytes(baseline),actual);

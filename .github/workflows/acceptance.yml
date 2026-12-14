@@ -3,6 +3,25 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  format:
+    if: github.ref == 'refs/heads/fix/java-release-acceptance'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Format the public Java sources for review
+        run: |
+          curl --fail --silent --show-error --location --retry 2 https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_linux-x86-64 -o /tmp/gjf
+          echo "c351f587e6dd1f11836be7296894ea2ab3bd91847dbd14101f4f04d390380fe9  /tmp/gjf" | sha256sum -c -
+          chmod u+x /tmp/gjf
+          git ls-files -z 'src/*.java' | xargs -0 /tmp/gjf --aosp --replace
+          python - <<'PY'
+          from pathlib import Path
+          import base64
+          for f in sorted(Path("src").rglob("*.java")):
+              print("FORMATTED", f, base64.b64encode(f.read_bytes()).decode())
+          PY
   retry:
     runs-on: ubuntu-latest
     timeout-minutes: 10

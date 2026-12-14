@@ -1,0 +1,10 @@
+<html lang='en'>
+<head><title>Fixture</title></head>
+<body>
+<main><h1>Controls</h1>
+<label>Choice<input id='radio' type='radio'></label><button id='replacement'>Action</button><div id='host'></div>
+<label>Date<input id='date' type='date'></label><label>Search<input id='search'></label><button id='suggestion' onclick="document.getElementById('search').value='Apple'">Apple</button><label>Range<input id='range' type='range' min='0' max='10' value='0'></label><a id='download' download='fixture.txt' href='data:text/plain,fixture'>Download</a>
+<script>
+document.querySelector('#host').attachShadow({mode:'open'}).innerHTML='<button id=inner>Shadow</button>';
+</script>
+</main></body></html>

@@ -45,6 +45,12 @@ public class ApiClientTest {
 
     @Test
     public void getPreservesParametersOnRetry() {
+        if (Integer.getInteger("api.retry.attempts", 3) == 1) {
+            Assert.expectThrows(AutomationException.class, () -> client.send(Method.GET,
+                    "/items/{id}", Map.of(), Map.of("view", "full"), Map.of("id", 42), null));
+            Assert.assertEquals(calls.get(), 1);
+            return;
+        }
         var response = client.send(Method.GET, "/items/{id}", Map.of(), Map.of("view", "full"), Map.of("id", 42), null);
         Assert.assertEquals(response.statusCode(), 200);
         Assert.assertEquals(calls.get(), 2);

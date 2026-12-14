@@ -1,5 +1,14 @@
 name: web automation
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      lifecycle_cycles:
+        description: Sessions per browser for a dedicated lifecycle check
+        type: choice
+        options: ['20', '50', '100']
+        default: '20'
 permissions:
   contents: read
 jobs:
@@ -59,17 +68,15 @@ jobs:
       - name: Capture visual candidate
         if: always() && !cancelled()
         run: mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
-      - name: Compare with approved baseline or check reproducibility against the review image
-        run: |
-          reference=visual-baselines
-          if [ ! -f "$reference/${{ matrix.browser }}.png" ]; then
-            reference=docs/review
-            echo "Comparing a review candidate only. Human approval is pending." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dvisual.reference.dir="$reference" -Dvisual.threshold=0.0001
+      - name: Compare the fixture with its approved baseline
+        run: mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
       - name: Validate repeated session cleanup
         if: always() && !cancelled()
-        run: mvn -B -ntp test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+        env:
+          CYCLES: ${{ inputs.lifecycle_cycles || '50' }}
+        run: |
+          set -o pipefail
+          mvn -B -ntp test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dgrid.lifecycle.cycles="$CYCLES" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} | tee target/lifecycle.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -79,6 +86,7 @@ jobs:
             target/report-preview/
             target/visual-candidates/
             target/visual-diffs/
+            target/lifecycle.log
   summary:
     if: always()
     needs: test

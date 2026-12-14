@@ -12,9 +12,9 @@ Feature: Framework quality checks
   Given I open the framework validation fixture
   Then the fixture passes axe accessibility checks
  @visual
- Scenario: Compare a browser-specific visual reference
+ Scenario: Compare a browser-specific approved baseline
   Given I open the framework validation fixture
-  Then the fixture matches its visual reference
+  Then the fixture matches its approved visual baseline
 
  @web
  Scenario: Validate advanced controls
