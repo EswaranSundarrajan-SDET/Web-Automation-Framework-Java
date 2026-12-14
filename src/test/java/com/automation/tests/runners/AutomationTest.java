@@ -1,11 +1,31 @@
 package com.automation.tests.runners;
+
 import io.cucumber.testng.*;
+import org.testng.ITestContext;
 import org.testng.annotations.DataProvider;
-@CucumberOptions(features="src/test/resources/features",glue={"com.automation.tests.steps","com.automation.tests.hooks"},plugin={"pretty","html:target/cucumber.html","json:target/cucumber.json","com.automation.tests.reporting.ExtentListener"})
+import org.testng.annotations.Test;
+
+@CucumberOptions(features = "src/test/resources/features",
+        glue = {"com.automation.tests.steps", "com.automation.tests.hooks"},
+        plugin = {"pretty", "html:target/cucumber.html", "json:target/cucumber.json",
+                  "com.automation.tests.reporting.ExtentListener"})
 public class AutomationTest extends AbstractTestNGCucumberTests {
- /** Delegates scenario execution to Cucumber with opt-in TestNG retry. */
- @Override @org.testng.annotations.Test(groups="cucumber",description="Runs Cucumber Scenarios",dataProvider="scenarios",retryAnalyzer=ScenarioRetry.class)
- public void runScenario(PickleWrapper pickle,FeatureWrapper feature){super.runScenario(pickle,feature);}
- /** Enables independent scenario execution. */
- @Override @DataProvider(parallel=true) public Object[][] scenarios(){return super.scenarios();}
+    /** Let TestNG retry only scenarios whose tags permit it. */
+    @Override
+    @Test(groups = "cucumber", description = "Runs Cucumber Scenarios",
+            dataProvider = "scenarios", retryAnalyzer = ScenarioRetry.class)
+    public void runScenario(PickleWrapper pickle, FeatureWrapper feature) {
+        super.runScenario(pickle, feature);
+    }
+
+    /** A misspelled tag must never produce a green run with zero scenarios. */
+    @Override
+    @DataProvider(parallel = true)
+    public Object[][] scenarios(ITestContext context) {
+        Object[][] selected = super.scenarios(context);
+        if (selected.length == 0) {
+            throw new IllegalArgumentException("No scenarios matched " + System.getProperty("cucumber.filter.tags"));
+        }
+        return selected;
+    }
 }

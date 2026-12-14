@@ -5,9 +5,10 @@ permissions:
 jobs:
   retry:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -15,33 +16,39 @@ jobs:
       - name: Verify actual retry
         run: |
           set -o pipefail
-          mvn -B test -Dtest=AutomationTest -Dcucumber.filter.tags="@retry-acceptance" -Dscenario.retry.count=1 | tee retry.log
+          mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@retry-acceptance" -Dscenario.retry.count=1 | tee retry.log
           grep 'RETRY_ACCEPTANCE_ATTEMPT=1' retry.log
           grep 'RETRY_ACCEPTANCE_ATTEMPT=2' retry.log
           grep 'Retrying scenario' retry.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: retry-evidence
-          path: retry.log
+          path: |
+            retry.log
+            target/extent.html
+            target/surefire-reports/
   security:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Maven dependency vulnerability audit
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      - name: Check runtime and test dependencies against the NVD
+        run: mvn -B -ntp org.owasp:dependency-check-maven:check
+      - name: Summarize dependency findings
+        if: always()
         run: |
-          args=()
-          if [ -n "$NVD_API_KEY" ]; then args+=("-DnvdApiKey=$NVD_API_KEY"); fi
-          mvn -B org.owasp:dependency-check-maven:12.1.0:check -DfailBuildOnCVSS=7 "${args[@]}"
-      - uses: actions/upload-artifact@v4
+          test -s target/dependency-check-report.html
+          jq -e '.dependencies | length > 0' target/dependency-check-report.json
+          jq -r '.dependencies[] | select(.vulnerabilities | length > 0) | [.fileName, (.vulnerabilities | map(.name) | join(", "))] | @tsv' target/dependency-check-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: dependency-audit
-          path: target/dependency-check-report.html
+          path: target/dependency-check-report.*
+          if-no-files-found: error

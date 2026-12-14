@@ -1,18 +1,25 @@
 name: api automation
 on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: mvn -B clean test -Dcucumber.filter.tags="@api"
-      - uses: actions/upload-artifact@v4
+      - run: mvn -B -ntp clean test -Dtest=AutomationTest -Dcucumber.filter.tags="@api"
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: api-reports
-          path: target/*.html
+          if-no-files-found: error
+          path: |
+            target/*.html
+            target/cucumber.json
+            target/surefire-reports/

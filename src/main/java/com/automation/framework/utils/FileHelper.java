@@ -11,7 +11,7 @@ public final class FileHelper {
  if(!Path.of(name).getFileName().toString().equals(name))throw new IllegalArgumentException("Expected filename only");
  if(!(driver instanceof org.openqa.selenium.HasDownloads downloads))throw new IllegalStateException("Managed downloads unavailable");
  Files.createDirectories(directory);
- new FluentWait<>(downloads).withTimeout(timeout).pollingEvery(Duration.ofMillis(250)).until(d->d.getDownloadableFiles().contains(name));
+ new FluentWait<>(downloads).withTimeout(timeout).pollingEvery(Duration.ofMillis(250)).until(d->d.getDownloadedFiles().stream().anyMatch(file -> name.equals(file.getName())));
  downloads.downloadFile(name,directory);
  return awaitDownload(directory.resolve(name),timeout);
  }

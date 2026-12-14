@@ -1,5 +1,7 @@
 name: web automation
 on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -11,7 +13,7 @@ jobs:
         browser: [chrome, firefox, edge]
     services:
       grid:
-        image: selenium/standalone-${{ matrix.browser }}:4.27.0
+        image: selenium/standalone-${{ matrix.browser }}:4.55.0-20261212
         ports:
           - 4444:4444
         env:
@@ -20,8 +22,8 @@ jobs:
           SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
         options: --shm-size=2g
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -39,41 +41,49 @@ jobs:
       - name: Install pinned accessibility engine
         run: npm install --no-save --ignore-scripts axe-core@4.10.3
       - name: Execute parallel scenarios on Grid
-        run: mvn -B clean test -Dcucumber.filter.tags="@web or @grid-download" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=${{ matrix.browser }} -Dtest.threads=2 -Dverify.grid.parallel=true
-      - name: Validate report and render screenshot
-        run: |
-          test -s target/extent.html
-          mkdir -p target/report-preview
-          npm install --no-save --ignore-scripts playwright@1.51.1
-          npx playwright install --with-deps chromium
-          node -e "const {chromium}=require('playwright'); (async()=>{const b=await chromium.launch();try{const p=await b.newPage();await p.goto('file://'+process.cwd()+'/target/extent.html');await p.screenshot({path:'target/report-preview/extent.png',fullPage:true});if(!(await p.locator('body').innerText()).trim())throw Error('Empty report');}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)})"
-      - name: Preserve regression reports
-        run: cp -r target regression-target
-      - name: Capture visual candidate
-        run: mvn -B test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
-      - uses: actions/upload-artifact@v4
+        run: mvn -B -ntp clean test -Dtest=AutomationTest,ParallelGridTest,FrameworkValidationTest -Dcucumber.filter.tags="@web or @grid-download" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=2 -Dverify.grid.parallel=true
+      - name: Preserve regression results even on failure
         if: always()
-        with:
-          name: acceptance-images-${{ matrix.browser }}
-          path: |
-            target/report-preview/
-            target/visual-candidates/
-      - name: Validate repeated session cleanup
-        run: mvn -B test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
-      - uses: actions/upload-artifact@v4
+        run: cp -r target regression-target
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: web-reports-${{ matrix.browser }}
+          if-no-files-found: error
           path: |
             regression-target/*.html
             regression-target/*.json
             regression-target/surefire-reports/
+      - name: Render and check the Extent report on Grid
+        run: mvn -B -ntp test -Dtest=ReportPreviewIT -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+      - name: Capture visual candidate
+        if: always() && !cancelled()
+        run: mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
+      - name: Validate repeated session cleanup
+        if: always() && !cancelled()
+        run: mvn -B -ntp test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: acceptance-images-${{ matrix.browser }}
+          if-no-files-found: error
+          path: |
+            target/report-preview/
+            target/visual-candidates/
+      - name: Review public fixture and passing demo report on the validation branch
+        if: github.ref == 'refs/heads/fix/java-release-acceptance' && success()
+        run: |
+          for f in target/visual-candidates/*.png target/report-preview/extent.png; do
+            echo "PREVIEW $f"
+            base64 "$f"
+            echo END_PREVIEW
+          done
   summary:
     if: always()
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: web-reports-*
           path: reports
@@ -83,6 +93,7 @@ jobs:
           import pathlib, xml.etree.ElementTree as ET, os
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
               out.write('| Browser | Tests | Failures | Errors | Skipped |\n|---|---:|---:|---:|---:|\n')
+              incomplete = []
               for browser in ('chrome','firefox','edge'):
                   paths=list(pathlib.Path('reports/web-reports-'+browser).rglob('TEST-*.xml'))
                   totals=[0]*4
@@ -90,5 +101,7 @@ jobs:
                       root=ET.parse(p).getroot()
                       for i,k in enumerate(('tests','failures','errors','skipped')):
                           totals[i]+=int(root.get(k,0))
+                  if not paths or not totals[0] or any(totals[1:]): incomplete.append(browser)
                   out.write('| '+browser+' | '+(' | '.join(map(str,totals)) if paths else 'Missing | — | — | —')+' |\n')
+              if incomplete: raise SystemExit('Missing or unsuccessful regression: ' + ', '.join(incomplete))
           PY

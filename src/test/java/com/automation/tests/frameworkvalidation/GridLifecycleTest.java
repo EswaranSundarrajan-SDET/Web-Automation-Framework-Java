@@ -1,25 +1,64 @@
 package com.automation.tests.frameworkvalidation;
+
+import com.automation.framework.config.Config;
 import com.automation.framework.drivers.DriverFactory;
-import org.testng.Assert;
-import org.testng.annotations.Test;
-import org.openqa.selenium.remote.RemoteWebDriver;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
-import com.fasterxml.jackson.databind.ObjectMapper;
-/** Repeated session creation and cleanup; checks Grid slots and thread-local state. */
+import java.util.HashSet;
+import org.openqa.selenium.remote.RemoteWebDriver;
+import org.testng.Assert;
+import org.testng.annotations.Test;
+
+/** Exercise a dedicated Grid and verify that every slot returns to idle after teardown. */
 public class GridLifecycleTest {
- @Test public void repeatedCleanup()throws Exception{
- if(!Boolean.getBoolean("verify.grid.lifecycle"))throw new org.testng.SkipException("Grid lifecycle check is opt-in");
- int cycles=Integer.getInteger("grid.lifecycle.cycles",20);
- for(int i=0;i<cycles;i++){
- try{DriverFactory.start();Assert.assertNotNull(((RemoteWebDriver)DriverFactory.get()).getSessionId());}finally{DriverFactory.stop();}
- try{DriverFactory.get();Assert.fail("ThreadLocal driver leaked");}catch(IllegalStateException expected){}
- }
- var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
- var request=HttpRequest.newBuilder(URI.create(System.getProperty("grid.url","http://localhost:4444")+"/status")).timeout(Duration.ofSeconds(10)).build();
- var root=new ObjectMapper().readTree(client.send(request,HttpResponse.BodyHandlers.ofString()).body());
- for(var node:root.path("value").path("nodes"))for(var slot:node.path("slots"))Assert.assertTrue(slot.path("session").isNull(),"Grid session leaked");
- System.out.println("Lifecycle cycles completed: "+cycles);
- }
+    private final ObjectMapper json = new ObjectMapper();
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    private int awaitIdle() throws Exception {
+        String base = Config.get("grid.url", "http://localhost:4444").replaceFirst("/+$", "");
+        var request = HttpRequest.newBuilder(URI.create(base + "/status")).timeout(Duration.ofSeconds(5)).build();
+        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        do {
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            Assert.assertEquals(response.statusCode(), 200, "Grid status endpoint failed");
+            var status = json.readTree(response.body()).path("value");
+            int slots = 0;
+            int idle = 0;
+            for (var node : status.path("nodes")) {
+                for (var slot : node.path("slots")) {
+                    slots++;
+                    if (slot.path("session").isNull()) idle++;
+                }
+            }
+            if (status.path("ready").asBoolean() && slots > 0 && idle == slots) return slots;
+            Thread.sleep(250);
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("Grid never reported a ready node with all slots free");
+    }
+
+    @Test
+    public void repeatedCleanup() throws Exception {
+        if (!Boolean.getBoolean("verify.grid.lifecycle")) throw new org.testng.SkipException("Lifecycle is opt-in");
+        Assert.assertEquals(Config.get("execution.mode", "local"), "grid");
+        int cycles = Integer.parseInt(Config.get("grid.lifecycle.cycles", "20"));
+        Assert.assertTrue(cycles > 0, "Use a positive number of cycles");
+        int slots = awaitIdle();
+        var sessions = new HashSet<String>();
+        for (int i = 1; i <= cycles; i++) {
+            try {
+                DriverFactory.start();
+                var driver = (RemoteWebDriver) DriverFactory.get();
+                Assert.assertTrue(sessions.add(driver.getSessionId().toString()), "Session reused");
+                driver.get("data:text/html,<title>Lifecycle</title>");
+                Assert.assertEquals(driver.getTitle(), "Lifecycle");
+            } finally {
+                DriverFactory.stop();
+            }
+            Assert.expectThrows(IllegalStateException.class, DriverFactory::get);
+            Assert.assertEquals(awaitIdle(), slots, "Grid capacity changed after cycle " + i);
+        }
+        System.out.printf("Lifecycle verified: %d distinct sessions, %d idle slots%n", sessions.size(), slots);
+    }
 }
