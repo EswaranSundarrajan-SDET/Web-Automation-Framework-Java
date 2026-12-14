@@ -96,7 +96,7 @@ The project root contains [pom.xml](pom.xml), [docker-compose.grid.yml](docker-c
 |---|---|
 | `api` | `ApiClient` builds REST Assured requests. `AuthApi` obtains a token. `BookingApi` owns booking paths, HTTP verbs and typed responses. |
 | `base` | `BasePage` exposes scenario-local UI actions and waits. `BaseTest` shares Cucumber glue, parallel TestNG data providers, retry policy and reporting. |
-| `pages` | `LoginPage` and `ControlsPage` wrap The Internet. `BookingPage` drives the read-only test view for the integration scenario. |
+| `pages` | `LoginPage` and `ControlsPage` wrap The Internet. `BookingPage` submits bookings, reads confirmations and refreshes persisted data in the hybrid scenarios. |
 | `models` | Java records map the login, booking payload and creation response. The response includes the server-assigned ID. |
 | `utils` | Configuration, browser lifecycle, retry, local and managed downloads, classpath resource loading and typed test data. |
 | `utils.ui` | Explicit waits, keyboard and mouse actions, windows, alerts, frames, tables, upload, open shadow roots, native dates, autocomplete, sliders, accessibility and pixel comparisons. |
@@ -114,7 +114,7 @@ flowchart TD
   C -->|API| B[BookingSteps]
   B --> A[BookingApi and AuthApi]
   A --> R[ApiClient and REST Assured]
-  C -->|Integration| I[Create via API and read in browser]
+  C -->|Hybrid| I[Share the booking ID across UI and API]
   P --> V[Verify results]
   I --> V
   R --> V
@@ -126,32 +126,46 @@ flowchart TD
 
 | Entry point | Scope |
 |---|---|
-| `AutomationTest` | Default suite with `@web or @api or @integration`. Set `-Dcucumber.filter.tags` to override the default. An empty selection fails. |
+| `AutomationTest` | Default suite with `@web or @api or @hybrid or @integration`. Set `-Dcucumber.filter.tags` to override the default. An empty selection fails. |
 | `BookingApiTest` | All scenarios under `features/api`. Each scenario creates its own booking. The read, PATCH and PUT flows verify response fields and a fresh GET. |
-| `BookingUiApiTest` | All scenarios under `features/integration`. The browser gets only the ID and fetches the booking independently. |
+| `BookingUiApiTest` | All scenarios under `features/integration`. The `@hybrid` and `@integration` tags select the same three cross-channel scenarios. |
 
 Surefire excludes the two focused runners during default discovery to avoid replaying scenarios. Select either with `-Dtest=BookingApiTest` or `-Dtest=BookingUiApiTest`. Each invocation writes the same report paths. Run the combined entry point when one report must cover multiple suites.
 
-### Integration data flow
+### Hybrid execution
+
+`BookingSteps` keeps the server-issued ID, request, response and page object on the scenario instance. REST Assured and Selenium share that ID. Assertions compare the saved data with the expected Java record. The browser receives no authentication token. Each form submission includes a unique first name so a read of another parallel scenario's record fails the comparison.
+
+| Test tag | Write | Independent verification |
+|---|---|---|
+| `@api-to-ui` | REST Assured POST | Browser GET followed by Selenium assertions |
+| `@ui-to-api` | Browser form POST | REST Assured GET using the ID shown on screen |
+| `@round-trip` | Browser form POST and authenticated API PATCH | REST Assured GET and a browser refresh for the same ID |
 
 ```mermaid
 sequenceDiagram
     participant S as BookingSteps
+    participant B as BookingPage
     participant A as BookingApi
     participant R as Restful Booker
-    participant B as Grid or local browser
-    S->>A: Create from booking.json
-    A->>R: POST /booking
-    R-->>A: ID and booking
-    A-->>S: BookingResponse
-    S->>B: Open the fixture with the ID
-    B->>R: GET /booking/{id}
-    R-->>B: Saved booking
-    B-->>S: Visible guest, price and dates
-    S->>S: Compare with input
+    S->>B: Enter and submit booking
+    B->>R: Browser POST /booking
+    R-->>B: Booking and ID
+    B-->>S: Read ID from confirmation
+    S->>A: Change the guest name
+    A->>R: PATCH /booking/{id}
+    A->>R: GET /booking/{id}
+    R-->>A: Persisted booking
+    A-->>S: Check saved fields
+    S->>B: Refresh the current booking
+    B->>R: Browser GET /booking/{id}
+    R-->>B: Updated booking
+    B-->>S: Compare visible fields
 ```
 
-The browser visits `/ping` to establish the service origin, then renders [booking.js](src/test/resources/fixtures/booking.js) in that tab. The fixture inserts text with DOM APIs and reads the JSON itself. It tests integration with the public API and a test-owned view. It cannot certify an external booking website.
+The browser visits `/ping` to establish the service origin and mounts [booking.js](src/test/resources/fixtures/booking.js) in that tab. The view uses an actual HTML form, submits once, and fetches fresh booking data on refresh. This is a test-owned UI for exercising the real booking service. Replace the page object to test an external website.
+
+Use `@web` for UI-only scenarios, `@api` for browser-free API scenarios, and `@hybrid` for scenarios that cross both layers. Tag new hybrid scenarios with `@integration` too for compatibility with that selector. `TestHooks` starts one browser even if both tags are present. Reuse Cucumber steps across the feature folders. Keep mutable state on the scenario instance and keep endpoint details in the API classes.
 
 ### Concurrency and recovery
 

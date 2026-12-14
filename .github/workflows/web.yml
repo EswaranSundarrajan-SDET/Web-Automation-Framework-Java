@@ -65,10 +65,28 @@ jobs:
             regression-target/surefire-reports/
       - name: Render and check the Extent report on Grid
         run: bash .github/scripts/maven.sh test -Dtest=ReportPreviewIT -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
-      - name: Verify a real API booking in the browser fixture
-        run: bash .github/scripts/maven.sh test -Dtest=BookingUiApiTest -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+      - name: Run hybrid UI and API scenarios with two Grid workers
+        id: hybrid
+        run: |
+          set -o pipefail
+          bash .github/scripts/maven.sh test -Dtest=BookingUiApiTest -Dcucumber.filter.tags="@hybrid" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=2 | tee "$RUNNER_TEMP/hybrid.log"
+          python - <<'PY'
+          import json, os, pathlib, re
+          root = pathlib.Path('target')
+          scenarios = [s for f in json.loads((root / 'cucumber.json').read_text())
+                       for s in f['elements'] if s['type'] == 'scenario']
+          required = {'@api-to-ui', '@ui-to-api', '@round-trip'}
+          tags = {tag['name'] for s in scenarios for tag in s['tags']}
+          assert required <= tags, tags
+          assert all(step['result']['status'] == 'passed' for s in scenarios for step in s['steps'])
+          log = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'hybrid.log').read_text()
+          sessions = re.findall(r'Browser started: thread=\d+ session=(\S+)', log)
+          assert len(set(sessions)) == len(sessions) == len(scenarios), sessions
+          assert (root / 'extent.html').read_text().count('<summary>') == len(scenarios)
+          print(f'Hybrid verification: {len(scenarios)} passed with {len(sessions)} distinct browser sessions')
+          PY
       - uses: actions/upload-artifact@v7
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.hybrid.outcome != 'skipped'
         with:
           name: booking-integration-${{ matrix.browser }}
           if-no-files-found: error
@@ -77,6 +95,7 @@ jobs:
             target/cucumber.*
             target/surefire-reports/TEST-*BookingUiApiTest.xml
       - name: Verify default discovery runs each scenario once
+        id: combined
         if: matrix.browser == 'chrome'
         run: |
           bash .github/scripts/maven.sh test -Dexecution.mode=grid -Dbrowser=chrome -Dtest.threads=2
@@ -84,10 +103,21 @@ jobs:
           import json, pathlib
           features = json.loads(pathlib.Path('target/cucumber.json').read_text())
           scenarios = [(f['uri'], s['line']) for f in features for s in f['elements'] if s['type'] == 'scenario']
-          assert len(scenarios) == len(set(scenarios)) and len(scenarios) >= 20, scenarios
+          assert len(scenarios) == len(set(scenarios)) and len(scenarios) >= 22, scenarios
           assert all(any('/' + suite + '/' in uri for uri, _ in scenarios) for suite in ('api', 'integration', 'web'))
+          assert sum('/integration/' in uri for uri, _ in scenarios) >= 3
+          assert pathlib.Path('target/extent.html').read_text().count('<summary>') == len(scenarios)
           print(f"Combined results: {len(scenarios)} distinct scenarios")
           PY
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.browser == 'chrome' && steps.combined.outcome != 'skipped'
+        with:
+          name: combined-ui-api
+          if-no-files-found: error
+          path: |
+            target/extent.html
+            target/cucumber.*
+            target/surefire-reports/TEST-TestSuite.xml
       - name: Capture visual candidate
         if: always() && !cancelled()
         run: bash .github/scripts/maven.sh test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1

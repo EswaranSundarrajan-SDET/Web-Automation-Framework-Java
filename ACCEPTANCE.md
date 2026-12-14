@@ -5,7 +5,7 @@ Use all three workflows for the same commit. GitHub displays the latest run of e
 | Check | Evidence |
 |---|---|
 | Web regression | [Web workflow](.github/workflows/web.yml) runs Chrome, Firefox and Edge on separate two-slot Grids. Each job executes 17 scenarios, four framework tests and one parallel-session test. The summary rejects absent results, failures, errors and skips. |
-| API and integrations | [API workflow](.github/workflows/api.yml) runs the three booking scenarios and six local HTTP checks. Each browser job separately runs `BookingUiApiTest`. The combined Chrome run checks unique scenario locations across all three feature folders. |
+| API and integrations | [API workflow](.github/workflows/api.yml) runs the three booking scenarios and six local HTTP checks. Each browser job runs three `@hybrid` scenarios through `BookingUiApiTest` with two workers. CI checks both directions, the round trip, a distinct WebDriver session for each scenario and matching Extent counts. The API-only job fails if a browser starts. Chrome checks for at least 22 unique scenarios across all three feature folders in a combined run. |
 | Extent HTML | `ExtentHtmlTest` checks escaped text, failure screenshots, result counts and the runtime classpath. `ReportPreviewIT` opens the report in each browser, counts scenarios and steps against Cucumber JSON, expands a scenario and saves a PNG. |
 | Retry | The isolated probe fails deliberately on attempt one and succeeds on attempt two. CI checks both markers, exactly one retry cycle and both results in the Extent report. TestNG records the first attempt as skipped. |
 | Visual comparison | The owner approved [the three fixture images and report previews](docs/review/README.md) on 14 December 2026. Each browser compares a fresh screenshot to its own committed file. Missing files, changed dimensions or more than 0.01% changed pixels fail the check. |
@@ -17,7 +17,7 @@ Use all three workflows for the same commit. GitHub displays the latest run of e
 
 The [extended Grid run](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/runs/49217852973) exercised 50 distinct sessions per browser before the package move. It restored both slots on every cycle. Its memory samples prompted the additional post-cleanup checks. These are bounded lifecycle tests. They do not certify indefinite uptime or profile browser-native memory.
 
-CI saves `web-reports-<browser>`, `booking-integration-<browser>`, `acceptance-images-<browser>`, `api-reports`, `retry-evidence` and `dependency-audit`. Download artifacts from the specific run before they expire. The generated demo reports contain scenario data and can include screenshots. Restrict artifact access before using private data.
+CI saves `web-reports-<browser>`, `booking-integration-<browser>`, `combined-ui-api`, `acceptance-images-<browser>`, `api-reports`, `retry-evidence` and `dependency-audit`. Download artifacts from the specific run before they expire. The generated demo reports contain scenario data and can include screenshots. Restrict artifact access before using private data.
 
 ### Reproduce the checks
 

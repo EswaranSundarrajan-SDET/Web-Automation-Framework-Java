@@ -29,6 +29,14 @@ public class BookingSteps {
         Assert.assertEquals(created.booking(), expected, "Created booking");
     }
 
+    @Given("I submit a new booking through the browser")
+    public void submitInBrowser() {
+        expected = TestDataFactory.browserBooking();
+        page = new BookingPage();
+        id = page.submit(expected);
+        Assert.assertTrue(id > 0, "Browser confirmation must contain a positive booking ID");
+    }
+
     @When("I retrieve the booking")
     public void retrieve() {
         actual = bookings.get(id);
@@ -53,6 +61,16 @@ public class BookingSteps {
         Assert.assertEquals(bookings.get(id), expected, "Persisted booking");
     }
 
+    @Then("the API returns the booking submitted in the browser")
+    public void verifyBrowserSubmission() {
+        Assert.assertEquals(actual, expected, "API fields for browser booking " + id);
+    }
+
+    @When("I refresh the booking in the browser")
+    public void refreshInBrowser() {
+        page.reloadBooking();
+    }
+
     @When("I open the booking in the browser fixture")
     public void openInBrowser() {
         page = new BookingPage();
@@ -61,10 +79,17 @@ public class BookingSteps {
 
     @Then("the browser displays the booking created by the API")
     public void verifyInBrowser() {
+        verifyCurrentBooking();
+    }
+
+    @Then("the browser shows the current booking")
+    public void verifyCurrentBooking() {
         Assert.assertEquals(page.identifier(), String.valueOf(id));
         Assert.assertEquals(page.guest(), expected.firstName() + " " + expected.lastName());
         Assert.assertEquals(page.price(), String.valueOf(expected.totalPrice()));
         Assert.assertEquals(page.checkIn(), expected.bookingDates().checkIn());
         Assert.assertEquals(page.checkOut(), expected.bookingDates().checkOut());
+        Assert.assertEquals(page.depositPaid(), expected.depositPaid() ? "Yes" : "No");
+        Assert.assertEquals(page.additionalNeeds(), expected.additionalNeeds());
     }
 }

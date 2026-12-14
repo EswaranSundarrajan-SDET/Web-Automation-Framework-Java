@@ -3,6 +3,7 @@ package com.automation.utils;
 import com.automation.models.BookingRequest;
 import com.automation.models.LoginRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.UUID;
 
 /** Creates immutable demo inputs. No credentials are written to the feature files. */
 public final class TestDataFactory {
@@ -12,6 +13,11 @@ public final class TestDataFactory {
 
     public static BookingRequest booking() {
         return read("testdata/booking.json");
+    }
+
+    /** Give each browser submission a unique value that the independent API read must match. */
+    public static BookingRequest browserBooking() {
+        return booking().withFirstName("Guest" + UUID.randomUUID().toString().substring(0, 8));
     }
 
     public static BookingRequest replacement() {

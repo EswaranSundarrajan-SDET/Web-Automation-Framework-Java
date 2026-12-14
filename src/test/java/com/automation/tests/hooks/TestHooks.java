@@ -10,14 +10,17 @@ public class TestHooks {
     private static final org.apache.logging.log4j.Logger LOG =
             org.apache.logging.log4j.LogManager.getLogger(TestHooks.class);
 
-    /** Starts one browser per UI scenario. */
-    @Before("@web or @integration or @visual or @grid-download or @visual-candidate")
+    private static final String BROWSER_SCENARIO =
+            "@web or @hybrid or @integration or @visual or @grid-download or @visual-candidate";
+
+    /** A hybrid scenario keeps one browser across all API and UI steps. */
+    @Before(BROWSER_SCENARIO)
     public void start() {
         DriverFactory.start();
     }
 
     /** Diagnostics must not mask the original scenario failure. */
-    @After("@web or @integration or @visual or @grid-download or @visual-candidate")
+    @After(BROWSER_SCENARIO)
     public void stop(Scenario scenario) {
         try {
             if (scenario.isFailed()) {
