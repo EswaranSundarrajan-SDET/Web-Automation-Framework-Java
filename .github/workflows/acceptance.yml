@@ -13,6 +13,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Check report escaping, statuses and embedded screenshots
+        run: mvn -B -ntp test -Dtest=ExtentHtmlTest
       - name: Verify actual retry
         run: |
           set -o pipefail
@@ -39,11 +41,12 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Check runtime and test dependencies against the NVD
-        run: mvn -B -ntp org.owasp:dependency-check-maven:check
+        run: mvn -B -ntp test -Dtest=ExtentHtmlTest org.owasp:dependency-check-maven:check
       - name: Summarize dependency findings
         if: always()
         run: |
           test -s target/dependency-check-report.html
+          jq -r '.dependencies[] | select(.fileName | contains("spark-script")) | .filePath' target/dependency-check-report.json
           jq -e '.dependencies | length > 0' target/dependency-check-report.json
           jq -r '.dependencies[] | select(.vulnerabilities | length > 0) | [.fileName, (.vulnerabilities | map(.name) | join(", "))] | @tsv' target/dependency-check-report.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

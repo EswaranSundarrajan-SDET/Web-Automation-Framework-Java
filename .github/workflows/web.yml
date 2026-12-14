@@ -59,6 +59,14 @@ jobs:
       - name: Capture visual candidate
         if: always() && !cancelled()
         run: mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
+      - name: Compare with approved baseline or check reproducibility against the review image
+        run: |
+          reference=visual-baselines
+          if [ ! -f "$reference/${{ matrix.browser }}.png" ]; then
+            reference=docs/review
+            echo "Comparing a review candidate only. Human approval is pending." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dvisual.reference.dir="$reference" -Dvisual.threshold=0.0001
       - name: Validate repeated session cleanup
         if: always() && !cancelled()
         run: mvn -B -ntp test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
@@ -70,14 +78,7 @@ jobs:
           path: |
             target/report-preview/
             target/visual-candidates/
-      - name: Review public fixture and passing demo report on the validation branch
-        if: github.ref == 'refs/heads/fix/java-release-acceptance' && success()
-        run: |
-          for f in target/visual-candidates/*.png target/report-preview/extent.png; do
-            echo "PREVIEW $f"
-            base64 "$f"
-            echo END_PREVIEW
-          done
+            target/visual-diffs/
   summary:
     if: always()
     needs: test

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+  <suppress until="2027-03-15Z">
+    <notes><![CDATA[
+      This script is bundled in the upstream archive but excluded from the Maven test runtime.
+      ExtentHtmlTest fails if Spark assets or the Spark reporter are loadable. ReportPreviewIT
+      checks the actual report in each browser. Re-evaluate before enabling any web reporter.
+    ]]></notes>
+    <filePath regex="true">^.*[\\/]extentreports-5\.1\.2\.jar[\\/]com[\\/]aventstack[\\/]extentreports[\\/]offline[\\/]spark[\\/]js[\\/]spark-script\.js$</filePath>
+    <cve>CVE-2020-7746</cve>
+  </suppress>
+</suppressions>

@@ -84,10 +84,35 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.14.1</version>
       </plugin>
+      <!-- Expose the Extent Java model to Surefire without any Spark templates or web assets. -->
+      <plugin>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>extent-model-only</id>
+            <phase>process-test-classes</phase>
+            <goals><goal>unpack-dependencies</goal></goals>
+            <configuration>
+              <includeGroupIds>com.aventstack</includeGroupIds>
+              <includeArtifactIds>extentreports</includeArtifactIds>
+              <includes>com/aventstack/extentreports/**/*.class</includes>
+              <excludes>com/aventstack/extentreports/reporter/**</excludes>
+              <outputDirectory>${project.build.directory}/extent-model</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.4</version>
         <configuration>
+          <classpathDependencyExcludes>
+            <classpathDependencyExclude>com.aventstack:extentreports</classpathDependencyExclude>
+          </classpathDependencyExcludes>
+          <additionalClasspathElements>
+            <additionalClasspathElement>${project.build.directory}/extent-model</additionalClasspathElement>
+          </additionalClasspathElements>
           <failIfNoTests>true</failIfNoTests>
           <systemPropertyVariables>
             <cucumber.filter.tags>${cucumber.filter.tags}</cucumber.filter.tags>
@@ -108,6 +133,9 @@
           <failBuildOnCVSS>7</failBuildOnCVSS>
           <failOnError>true</failOnError>
           <skipTestScope>false</skipTestScope>
+          <suppressionFiles>
+            <suppressionFile>${project.basedir}/config/dependency-check.xml</suppressionFile>
+          </suppressionFiles>
           <formats><format>HTML</format><format>JSON</format></formats>
           <nvdDatafeedUrl>https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz</nvdDatafeedUrl>
         </configuration>
