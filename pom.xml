@@ -9,7 +9,6 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <test.threads>4</test.threads>
-    <cucumber.filter.tags>@web or @api</cucumber.filter.tags>
     <cucumber.version>8.1.0</cucumber.version>
     <jackson.version>2.22.4</jackson.version>
     <log4j.version>2.26.1</log4j.version>
@@ -120,9 +119,11 @@
             <additionalClasspathElement>${project.build.directory}/extent-model</additionalClasspathElement>
           </additionalClasspathElements>
           <failIfNoTests>true</failIfNoTests>
-          <systemPropertyVariables>
-            <cucumber.filter.tags>${cucumber.filter.tags}</cucumber.filter.tags>
-          </systemPropertyVariables>
+          <!-- The combined runner already discovers both folders. -Dtest selects a focused runner. -->
+          <excludes>
+            <exclude>**/BookingApiTest.java</exclude>
+            <exclude>**/BookingUiApiTest.java</exclude>
+          </excludes>
           <properties>
             <property>
               <name>dataproviderthreadcount</name>

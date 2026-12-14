@@ -2,26 +2,33 @@ package com.automation.tests.frameworkvalidation;
 
 import com.automation.tests.reporting.ExtentHtml;
 import com.aventstack.extentreports.ExtentReports;
-import java.nio.file.Files;
-import java.util.Base64;
+
 import org.testng.Assert;
 import org.testng.annotations.Test;
+
+import java.nio.file.Files;
+import java.util.Base64;
 
 /** Prove that arbitrary scenario text stays text, including on failed attempts. */
 public class ExtentHtmlTest {
     @Test
     public void sparkIsAbsentFromTheTestRuntime() {
         var loader = ExtentReports.class.getClassLoader();
-        Assert.assertNull(loader.getResource("com/aventstack/extentreports/offline/spark/js/spark-script.js"));
-        Assert.assertNull(loader.getResource("com/aventstack/extentreports/reporter/ExtentSparkReporter.class"));
+        Assert.assertNull(
+                loader.getResource(
+                        "com/aventstack/extentreports/offline/spark/js/spark-script.js"));
+        Assert.assertNull(
+                loader.getResource(
+                        "com/aventstack/extentreports/reporter/ExtentSparkReporter.class"));
         Assert.assertNull(loader.getResource("freemarker/template/Configuration.class"));
     }
 
     @Test
     public void failuresAreEscapedAndScreenshotsRemainInline() throws Exception {
         var model = new ExtentReports();
-        String png = Base64.getEncoder().encodeToString(new byte[]{1, 2, 3});
-        model.createTest("<script>test</script>").fail("<img onerror='test'> & failed")
+        String png = Base64.getEncoder().encodeToString(new byte[] {1, 2, 3});
+        model.createTest("<script>test</script>")
+                .fail("<img onerror='test'> & failed")
                 .addScreenCaptureFromBase64String(png);
         model.createTest("Passed scenario").pass("Ready");
         model.flush();

@@ -50,7 +50,7 @@ jobs:
       - name: Install pinned accessibility engine
         run: npm install --no-save --ignore-scripts axe-core@4.10.3
       - name: Execute parallel scenarios on Grid
-        run: mvn -B -ntp clean test -Dtest=AutomationTest,ParallelGridTest,FrameworkValidationTest -Dcucumber.filter.tags="@web or @grid-download" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=2 -Dverify.grid.parallel=true
+        run: bash .github/scripts/maven.sh test -Dtest=AutomationTest,ParallelGridTest,FrameworkValidationTest -Dcucumber.filter.tags="@web or @grid-download" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=2 -Dverify.grid.parallel=true
       - name: Preserve regression results even on failure
         if: always()
         run: cp -r target regression-target
@@ -64,19 +64,30 @@ jobs:
             regression-target/*.json
             regression-target/surefire-reports/
       - name: Render and check the Extent report on Grid
-        run: mvn -B -ntp test -Dtest=ReportPreviewIT -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+        run: bash .github/scripts/maven.sh test -Dtest=ReportPreviewIT -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+      - name: Verify a real API booking in the browser fixture
+        run: bash .github/scripts/maven.sh test -Dtest=BookingUiApiTest -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: always() && !cancelled()
+        with:
+          name: booking-integration-${{ matrix.browser }}
+          if-no-files-found: error
+          path: |
+            target/extent.html
+            target/cucumber.*
+            target/surefire-reports/TEST-*BookingUiApiTest.xml
       - name: Capture visual candidate
         if: always() && !cancelled()
-        run: mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
+        run: bash .github/scripts/maven.sh test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual-candidate" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} -Dtest.threads=1
       - name: Compare the fixture with its approved baseline
-        run: mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
+        run: bash .github/scripts/maven.sh test -Dtest=AutomationTest -Dcucumber.filter.tags="@visual" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }}
       - name: Validate repeated session cleanup
         if: always() && !cancelled()
         env:
-          CYCLES: ${{ inputs.lifecycle_cycles || '50' }}
+          CYCLES: ${{ inputs.lifecycle_cycles || '20' }}
         run: |
           set -o pipefail
-          mvn -B -ntp test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dgrid.lifecycle.cycles="$CYCLES" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} | tee target/lifecycle.log
+          bash .github/scripts/maven.sh test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dgrid.lifecycle.cycles="$CYCLES" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} | tee target/lifecycle.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:

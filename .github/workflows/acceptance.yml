@@ -3,25 +3,6 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  format:
-    if: github.ref == 'refs/heads/fix/java-release-acceptance'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Format the public Java sources for review
-        run: |
-          curl --fail --silent --show-error --location --retry 2 https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_linux-x86-64 -o /tmp/gjf
-          echo "c351f587e6dd1f11836be7296894ea2ab3bd91847dbd14101f4f04d390380fe9  /tmp/gjf" | sha256sum -c -
-          chmod u+x /tmp/gjf
-          git ls-files -z 'src/*.java' | xargs -0 /tmp/gjf --aosp --replace
-          python - <<'PY'
-          from pathlib import Path
-          import base64
-          for f in sorted(Path("src").rglob("*.java")):
-              print("FORMATTED", f, base64.b64encode(f.read_bytes()).decode())
-          PY
   retry:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -33,14 +14,16 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Check report escaping, statuses and embedded screenshots
-        run: mvn -B -ntp test -Dtest=ExtentHtmlTest
+        run: bash .github/scripts/maven.sh test -Dtest=ExtentHtmlTest
       - name: Verify actual retry
         run: |
           set -o pipefail
-          mvn -B -ntp test -Dtest=AutomationTest -Dcucumber.filter.tags="@retry-acceptance" -Dscenario.retry.count=1 | tee retry.log
-          grep 'RETRY_ACCEPTANCE_ATTEMPT=1' retry.log
-          grep 'RETRY_ACCEPTANCE_ATTEMPT=2' retry.log
+          bash .github/scripts/maven.sh test -Dtest=AutomationTest -Dcucumber.filter.tags="@retry-acceptance" -Dscenario.retry.count=1 | tee retry.log
+          test "$(grep -c '^RETRY_ACCEPTANCE_ATTEMPT=' retry.log)" -eq 2
+          grep -x 'RETRY_ACCEPTANCE_ATTEMPT=1' retry.log
+          grep -x 'RETRY_ACCEPTANCE_ATTEMPT=2' retry.log
           grep 'Retrying scenario' retry.log
+          grep -q '2 attempts · 1 passed · 1 failed' target/extent.html
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -60,12 +43,11 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Check runtime and test dependencies against the NVD
-        run: mvn -B -ntp test -Dtest=ExtentHtmlTest org.owasp:dependency-check-maven:check
+        run: bash .github/scripts/maven.sh test -Dtest=ExtentHtmlTest org.owasp:dependency-check-maven:check
       - name: Summarize dependency findings
         if: always()
         run: |
           test -s target/dependency-check-report.html
-          jq -r '.dependencies[] | select(.fileName | contains("spark-script")) | .filePath' target/dependency-check-report.json
           jq -e '.dependencies | length > 0' target/dependency-check-report.json
           jq -r '.dependencies[] | select(.vulnerabilities | length > 0) | [.fileName, (.vulnerabilities | map(.name) | join(", "))] | @tsv' target/dependency-check-report.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

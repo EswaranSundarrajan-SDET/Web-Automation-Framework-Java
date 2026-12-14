@@ -1,73 +1,56 @@
-# Web-Automation-Framework-Java
+# Web Automation Framework for Java
 
-Java 17 hybrid Web UI + API automation using Selenium, REST Assured, Cucumber, TestNG and Maven.
+[![Web](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/workflows/web.yml/badge.svg?branch=main)](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/workflows/web.yml)
+[![API](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/workflows/api.yml/badge.svg?branch=main)](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/workflows/api.yml)
+[![Acceptance](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/workflows/acceptance.yml/badge.svg?branch=main)](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/workflows/acceptance.yml)
 
-## Architecture
-```mermaid
-flowchart TD
- F[Feature files] --> S[Step definitions]
- S --> P[Page objects]
- S --> A[Generic REST Assured client]
- P --> U[UI actions]
- U --> D[ThreadLocal WebDriver]
- H[Scenario hooks] --> D
- S --> R[Cucumber and Extent reports]
-```
-Reusable code lives in src/main/java/com/automation/framework; application-specific pages, steps, hooks, runners and reporting live in src/test/java/com/automation/tests. Feature files are split by web and api.
+Write Gherkin scenarios for web UI and HTTP APIs. TestNG runs scenarios in parallel. Selenium uses a separate local or Grid session per UI scenario. REST Assured builds an independent request on each attempt. Cucumber and ExtentReports record the results.
 
-## Run
-Install Java 17, Maven and a supported browser for UI tests.
-- All: `mvn clean test -Dcucumber.filter.tags="@web or @api"`
-- UI: `mvn test -Dcucumber.filter.tags="@web"`
-- API: `mvn test -Dcucumber.filter.tags="@api"`
-- Firefox: `mvn test -Dbrowser=firefox`
-- Headed: `mvn test -Dheadless=false`
+[Framework structure and execution flow](AUTOMATION_FRAMEWORK.md) · [Acceptance checks](ACCEPTANCE.md) · [Approved screenshots](docs/review/README.md)
 
-UI uses the-internet.herokuapp.com; API uses restful-booker.herokuapp.com. Override with web.url and api.url system properties. Public demo services may be unavailable or reset data. API tests create independent bookings; deletion is intentionally excluded. Four parallel scenario threads are configured. API scenarios do not start a browser. Reports: target/cucumber.html and target/extent.html. Separate CI workflows run UI and API.
+## Start with the API suite
 
-Explicit waits poll for transient stale elements during lookup; bounded lookup retries and explicit fallback locators are implemented; whole-scenario retries are opt-in. No mobile automation. Compilation and runtime validation are required.
+Install JDK 17 and Maven 3.9.x and verify the Java version with `mvn -v`. Run from the project root. The quoted arguments work in PowerShell and Bash.
 
-## Common API client
-API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. GET retries and shared operation exceptions are implemented. Mutating requests are not automatically retried.
-
-## Resilience
-- Retry.run provides bounded retries with interruption handling and preserves original causes in AutomationException.
-- UI visibleWithFallback(primary, alternatives...) uses explicit waits and retries transient lookup failures. Click itself is not replayed.
-- GET retries transport failures and HTTP 502/503/504; POST, PUT and PATCH are not replayed. Exhausted transient GET responses raise AutomationException.
-- Configure ui.retry.attempts (default 2) and api.retry.attempts (default 3).
-- This is deterministic fallback, not AI-based self-healing. UI action boundaries preserve exception causes.
-
-## Selenium Grid and CI parallel execution
-Local execution remains the default. Start the multi-browser Grid using `docker compose -f docker-compose.grid.yml up -d`. Wait for browser nodes to register at http://localhost:4444/ui before running:
-
-```bash
-mvn clean test -Dcucumber.filter.tags="@web" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=chrome -Dtest.threads=2
+```sh
+mvn clean test "-Dtest=AutomationTest,ApiClientTest" "-Dcucumber.filter.tags=@api"
 ```
 
-Use firefox or edge for other browsers. Stop the Grid using `docker compose -f docker-compose.grid.yml down`. Each node has two slots; overriding CPU-based limits requires sufficient host resources. GitHub Actions runs three independent standalone Grid services via browser matrix, two scenario workers per job, with separate report artifacts. API workflow remains independent. Concurrent sessions were verified in all three browser jobs on commit b32ef609.
+The suite runs three booking scenarios against [Restful Booker](https://restful-booker.herokuapp.com) and six local HTTP checks. It requires no browser. Each demo scenario creates its own booking. Updates use a token. The suite never deletes a booking. Use an isolated test service for real data.
 
-```mermaid
-flowchart TD
- A[GitHub Actions] --> B[Chrome Grid job]
- A --> C[Firefox Grid job]
- A --> D[Edge Grid job]
- A --> E[Independent API workflow]
- B --> F[Two TestNG workers]
- C --> G[Two TestNG workers]
- D --> H[Two TestNG workers]
+## Run web tests
+
+Install Chrome, Firefox or Edge. Node.js and npm provide the pinned axe accessibility script. Install it once per checkout. Selenium Manager can download matching local drivers.
+
+```sh
+npm install --no-save --ignore-scripts axe-core@4.10.3
+mvn clean test "-Dtest=AutomationTest" "-Dcucumber.filter.tags=@web" "-Dbrowser=chrome"
 ```
 
-## Expanded UI framework
-UiActions now covers selection, keyboard/mouse, alerts, frames, windows, tables, upload, scrolling, screenshots and nested open shadow roots. WaitHelper centralizes explicit conditions. BasePage shares scenario-local actions. TestDataReader reads JSON/properties. Retry logs through Log4j2; Extent consumes Cucumber image attachments. ControlsPage and controls.feature exercise ten additional demo controls. FileHelper supports local completion and managed Grid transfer. Date picker, custom application widgets, accessibility and visual baselines require additional fixtures. Scenario retries and exception boundaries are implemented; parallel isolation passed CI.
+The web scenarios use [The Internet](https://the-internet.herokuapp.com) and a [local controls fixture](src/test/resources/fixtures/controls.html). A plain `mvn clean test` runs the web and API scenarios, plus framework tests. The two opt-in Grid tests report skips unless explicitly enabled.
 
-## Quality validation
-The existing control suite is supplemented by deterministic radio, shadow DOM and fallback locator scenarios. FrameworkValidationTest checks retry recovery, exhaustion, permanent failures and screenshot comparison. CI installs axe-core 4.10.3 and runs the accessibility fixture. Local accessibility execution requires `npm install --no-save --ignore-scripts axe-core@4.10.3`. Visual regression is opt-in via `mvn test -Dcucumber.filter.tags="@visual"`; place a reviewed screenshot for the selected browser in visual-baselines/<browser>.png. Baselines are never automatically approved. This pixel comparator requires stable viewport, fonts and browser versions. Advanced controls and parallel isolation passed CI.
+| Run | Command |
+|---|---|
+| Headed Firefox | `mvn test "-Dtest=AutomationTest" "-Dcucumber.filter.tags=@web" "-Dbrowser=firefox" "-Dheadless=false"` |
+| Web and API smoke tests | `mvn test "-Dtest=AutomationTest" "-Dcucumber.filter.tags=@smoke"` |
+| Framework tests without demo services | `mvn test "-Dtest=FrameworkValidationTest,ApiClientTest,ExtentHtmlTest"` |
+| Scenario retry proof | `mvn test "-Dtest=AutomationTest" "-Dcucumber.filter.tags=@retry-acceptance" "-Dscenario.retry.count=1"` |
 
-### Advanced controls and Grid downloads
-AdvancedControls supports native date inputs, exact autocomplete options and keyboard range controls. Managed Grid downloads require se:downloadsEnabled and a Grid node with managed downloads enabled. The @grid-download scenario validates downloaded content; CI includes it and publishes a consolidated browser test-count summary. Visual baseline approval remains manual. Custom calendars and application-specific controls require page-level adapters.
+## Run on Selenium Grid
 
-### Remaining reliability features
-UI action boundaries now preserve exception causes using ExceptionHandler. Scenario retry defaults to zero; explicitly tag a safe scenario @retryable and pass -Dscenario.retry.count=1 (maximum two). Do not retry non-idempotent scenarios. ParallelGridTest uses two worker threads and barriers to assert simultaneous independent session IDs; CI enables it. Docker Compose enables managed downloads. Capture visual candidates with `mvn test -Dcucumber.filter.tags="@visual-candidate"`, review target/visual-candidates/<browser>.png, then copy an approved candidate to visual-baselines/<browser>.png. No baseline is automatically approved.
+Use Docker Compose with enough memory for the hub and three nodes. Wait for two slots per browser at [Grid UI](http://localhost:4444/ui). The web suite needs the axe script installed above.
 
-## Release acceptance
-Core regression evidence: commit b32ef609, web run 48981901291, API run 48981900892. New acceptance workflow verifies actual scenario retry and runs OWASP dependency-check with CVSS >= 7 blocking. Configure NVD_API_KEY if needed for feed access. Web CI captures Extent report preview and visual candidates and performs 20 repeated Grid session lifecycle checks per browser. Review candidate PNGs before approving baselines. A generated preview is not human visual approval. Dependency audit covers Maven dependencies, not all container or OS packages. See ACCEPTANCE.md for evidence and limitations.
+```sh
+docker compose -f docker-compose.grid.yml up -d
+mvn clean test "-Dtest=AutomationTest,ParallelGridTest,FrameworkValidationTest" "-Dcucumber.filter.tags=@web or @grid-download" "-Dexecution.mode=grid" "-Dbrowser=chrome" "-Dtest.threads=2" "-Dverify.grid.parallel=true"
+mvn test "-Dtest=AutomationTest" "-Dcucumber.filter.tags=@visual" "-Dexecution.mode=grid" "-Dbrowser=chrome"
+docker compose -f docker-compose.grid.yml down
+```
+
+Replace `chrome` with `firefox` or `edge` to exercise another node. Use the pinned Linux Grid images for visual checks. A local browser may render different fonts and controls.
+
+## Read the results
+
+Open `target/extent.html` for an offline, expandable view of attempts, steps and failure screenshots. Open `target/cucumber.html` for the Cucumber view. Machine-readable results are in `target/cucumber.json` and `target/surefire-reports/`. A later Cucumber invocation replaces the HTML and JSON files. CI saves the regression results before running separate checks.
+
+Public demo services may reset or go offline. Changing `web.url` or `api.url` alone works only for a compatible application. Adapt the sample pages, steps, payloads and assertions before using a different application. The sample credentials are public demo values. Keep private credentials out of Gherkin, screenshots, logs and uploaded reports.
