@@ -13,7 +13,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: mvn -B -ntp clean test -Dtest=AutomationTest -Dcucumber.filter.tags="@api"
+      - run: mvn -B -ntp clean test -Dtest=AutomationTest,ApiClientTest -Dcucumber.filter.tags="@api"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
