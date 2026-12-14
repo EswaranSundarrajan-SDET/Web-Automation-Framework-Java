@@ -13,6 +13,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Verify package structure, resources and documentation links
+        run: python .github/scripts/check_structure.py
       - name: Check report escaping, statuses and embedded screenshots
         run: bash .github/scripts/maven.sh test -Dtest=ExtentHtmlTest
       - name: Verify actual retry

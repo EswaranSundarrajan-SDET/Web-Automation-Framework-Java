@@ -1,194 +1,182 @@
-# Web Automation Framework — Java
+# Java API + UI automation structure
 
-## Overview
-Hybrid Web UI and API automation using Java 17, Selenium 4, REST Assured, Cucumber BDD, TestNG, Maven and Extent Reports. No mobile automation.
+The package tree combines both Maven source roots. The reusable code is in [src/main/java](src/main/java/com/automation). The application code and tests are in [src/test/java](src/test/java/com/automation). For example, `ApiClient` ships with the framework while `AuthApi` and `BookingApi` live in the test source root.
 
-## Framework structure
 ```text
-Web-Automation-Framework-Java/
-├── pom.xml
-├── README.md
-├── AUTOMATION_FRAMEWORK.md
-├── .gitignore
-├── .github/workflows/
-│   ├── web.yml
-│   └── api.yml
-└── src/
-    ├── main/java/com/automation/framework/
-    │   ├── api/ApiClient.java
-    │   ├── config/Config.java
-    │   ├── drivers/DriverFactory.java
-    │   └── ui/UiActions.java
-    └── test/
-        ├── java/com/automation/tests/
-        │   ├── pages/LoginPage.java
-        │   ├── steps/LoginSteps.java
-        │   ├── steps/BookingSteps.java
-        │   ├── hooks/TestHooks.java
-        │   ├── runners/AutomationTest.java
-        │   └── reporting/ExtentListener.java
-        └── resources/
-            ├── testdata/booking.json
-            ├── testdata/booking-update.json
-            └── features/
-            ├── web/login.feature
-            └── api/booking.feature
+com.automation
+├── api
+│   ├── ApiClient.java
+│   ├── AuthApi.java
+│   └── BookingApi.java
+├── base
+│   ├── BasePage.java
+│   └── BaseTest.java
+├── models
+│   ├── BookingRequest.java
+│   ├── BookingResponse.java
+│   └── LoginRequest.java
+├── pages
+│   ├── BookingPage.java
+│   ├── ControlsPage.java
+│   └── LoginPage.java
+├── tests
+│   ├── api
+│   │   ├── ApiClientTest.java
+│   │   └── BookingApiTest.java
+│   ├── frameworkvalidation
+│   │   ├── ExtentHtmlTest.java
+│   │   ├── FrameworkValidationTest.java
+│   │   ├── GridLifecycleTest.java
+│   │   ├── ParallelGridTest.java
+│   │   └── ReportPreviewIT.java
+│   ├── hooks
+│   │   └── TestHooks.java
+│   ├── integration
+│   │   └── BookingUiApiTest.java
+│   ├── reporting
+│   │   ├── ExtentHtml.java
+│   │   └── ExtentListener.java
+│   ├── runners
+│   │   ├── AutomationTest.java
+│   │   └── ScenarioRetry.java
+│   └── steps
+│       ├── BookingSteps.java
+│       ├── ControlsSteps.java
+│       ├── LoginSteps.java
+│       ├── QualitySteps.java
+│       └── RetryAcceptanceSteps.java
+└── utils
+    ├── ConfigReader.java
+    ├── DriverFactory.java
+    ├── FileHelper.java
+    ├── Retry.java
+    ├── TestDataFactory.java
+    ├── TestDataReader.java
+    ├── errors
+    │   ├── AutomationException.java
+    │   └── ExceptionHandler.java
+    ├── locators
+    │   └── LocatorDefinition.java
+    └── ui
+        ├── AccessibilityHelper.java
+        ├── AdvancedControls.java
+        ├── UiActions.java
+        ├── VisualHelper.java
+        └── WaitHelper.java
 ```
 
-## Component responsibilities
-| Component | Responsibility |
-|---|---|
-| Config | Reads JVM system properties with defaults. |
-| DriverFactory | Creates and releases one ThreadLocal browser per UI scenario. |
-| UiActions | Explicit waits, click, input, dropdown, hover, alerts, frames, windows, JavaScript and open shadow DOM. |
-| ApiClient | Generic GET, POST, PUT and PATCH requests with headers and optional JSON body; no booking-specific endpoints. |
-| LoginPage | Application-specific locators and login actions. |
-| LoginSteps / BookingSteps | Bind Gherkin steps to actions and assertions. |
-| TestHooks | Starts browser for @web scenarios; captures failure screenshots and quits browser. |
-| AutomationTest | Cucumber TestNG runner with parallel data provider. |
-| ExtentListener | Cucumber event listener for scenario and step reporting. |
-| web.yml / api.yml | Separate GitHub Actions workflows and report uploads. |
-| pom.xml | Dependencies, Java compiler and Maven Surefire configuration. |
+## Test resources
 
-## Architecture
+```text
+src/test/resources
+├── features
+│   ├── api
+│   │   └── booking.feature
+│   ├── integration
+│   │   └── booking-ui-api.feature
+│   └── web
+│       ├── controls.feature
+│       ├── framework-validation.feature
+│       ├── login.feature
+│       └── retry-acceptance.feature
+├── fixtures
+│   ├── booking.js
+│   └── controls.html
+├── log4j2.xml
+└── testdata
+    ├── booking-update.json
+    └── booking.json
+```
+
+The project root contains [pom.xml](pom.xml), [docker-compose.grid.yml](docker-compose.grid.yml), [approved images](visual-baselines), [review evidence](docs/review/README.md) and [CI workflows](.github/workflows). Maven creates the `target/` directory during execution.
+
+## Package responsibilities
+
+| Package | Responsibility |
+|---|---|
+| `api` | `ApiClient` builds REST Assured requests. `AuthApi` obtains a token. `BookingApi` owns booking paths, HTTP verbs and typed responses. |
+| `base` | `BasePage` exposes scenario-local UI actions and waits. `BaseTest` shares Cucumber glue, parallel TestNG data providers, retry policy and reporting. |
+| `pages` | `LoginPage` and `ControlsPage` wrap The Internet. `BookingPage` drives the read-only test view for the integration scenario. |
+| `models` | Java records map the login, booking payload and creation response. The response includes the server-assigned ID. |
+| `utils` | Configuration, browser lifecycle, retry, local and managed downloads, classpath resource loading and typed test data. |
+| `utils.ui` | Explicit waits, keyboard and mouse actions, windows, alerts, frames, tables, upload, open shadow roots, native dates, autocomplete, sliders, accessibility and pixel comparisons. |
+| `utils.errors`, `utils.locators` | Preserve the cause of operation failures and group reviewed fallback locators. |
+| `tests` | Focused API and integration runners, the combined runner, hooks, step definitions, reporting and framework validation. |
+
+## Execution flow
+
 ```mermaid
 flowchart TD
-    M[Maven Surefire] --> T[TestNG runner]
-    T --> C[Cucumber scenarios]
-    C --> H{Scenario tag}
-    H -->|@web| D[Before hook: start browser]
-    D --> S[LoginSteps]
-    S --> P[LoginPage]
-    P --> U[UiActions]
-    U --> W[Selenium WebDriver]
-    W --> X[The Internet web application]
-    H -->|@api| B[BookingSteps]
-    B --> A[Generic ApiClient]
-    A --> R[REST Assured]
-    R --> Y[RESTful Booker service]
-    X --> V[Assertions]
-    Y --> V
-    V --> Z[Scenario completion]
-    Z --> Q[UI only: screenshot on failure and quit]
-    Z --> E[Cucumber and Extent reporting]
+  M[Maven Surefire] --> T[BaseTest and TestNG]
+  T --> C{Cucumber scenario}
+  C -->|Web| D[TestHooks starts WebDriver]
+  D --> P[Page objects and UI actions]
+  C -->|API| B[BookingSteps]
+  B --> A[BookingApi and AuthApi]
+  A --> R[ApiClient and REST Assured]
+  C -->|Integration| I[Create via API and read in browser]
+  P --> V[Verify results]
+  I --> V
+  R --> V
+  V --> H[Attach failure evidence and release browser]
+  H --> E[Cucumber and Extent reports]
 ```
 
-## Web UI execution flow
-1. Maven Surefire invokes the TestNG Cucumber runner.
-2. Cucumber selects scenarios using tags and creates scenario-specific step objects.
-3. The @Before("@web") hook creates the browser in ThreadLocal.
-4. LoginSteps creates LoginPage, which uses UiActions and the current driver.
-5. Selenium opens the login page, enters credentials and submits.
-6. TestNG assertions verify the visible result message.
-7. The @After("@web") hook attaches a screenshot on failure and quits the browser in a finally block.
-8. Cucumber and Extent listeners record execution results.
+### Choose one Cucumber entry point
 
-## API execution flow
+| Entry point | Scope |
+|---|---|
+| `AutomationTest` | Default suite with `@web or @api or @integration`. Set `-Dcucumber.filter.tags` to override the default. An empty selection fails. |
+| `BookingApiTest` | All scenarios under `features/api`. Each scenario creates its own booking. The read, PATCH and PUT flows verify response fields and a fresh GET. |
+| `BookingUiApiTest` | All scenarios under `features/integration`. The browser gets only the ID and fetches the booking independently. |
+
+Surefire excludes the two focused runners during default discovery to avoid replaying scenarios. Select either with `-Dtest=BookingApiTest` or `-Dtest=BookingUiApiTest`. Each invocation writes the same report paths. Run the combined entry point when one report must cover multiple suites.
+
+### Integration data flow
+
 ```mermaid
 sequenceDiagram
     participant S as BookingSteps
-    participant A as ApiClient
-    participant R as REST Assured
-    participant E as RESTful Booker
-    S->>A: POST /booking
-    A->>R: Build isolated request
-    R->>E: HTTP request
-    E-->>R: JSON response
-    R-->>A: Response
-    A-->>S: Response and booking ID
-    S->>A: GET booking or authenticated PUT/PATCH
-    A->>R: Execute
-    R->>E: HTTP request
-    E-->>S: Response through client layers
-    S->>S: Assert status and booking name
-```
-Each API scenario creates its own booking. PUT/PATCH obtain a demo authentication token and send it in a Cookie header. API-only scenarios do not start a browser. DELETE is excluded; demo bookings are not cleaned up by this suite.
-
-## Parallel execution
-```mermaid
-flowchart TD
-    T[TestNG parallel DataProvider] --> W1[Worker 1: UI scenario]
-    T --> W2[Worker 2: UI scenario]
-    T --> W3[Worker 3: API scenario]
-    T --> W4[Worker 4: API scenario]
-    W1 --> D1[ThreadLocal browser 1]
-    W2 --> D2[ThreadLocal browser 2]
-    W3 --> A1[Independent booking and request]
-    W4 --> A2[Independent booking and request]
-    D1 --> R[Reports]
-    D2 --> R
-    A1 --> R
-    A2 --> R
-```
-Four data-provider threads are configured. DriverFactory removes the ThreadLocal entry after quitting. API requests are constructed independently without changing global REST Assured settings. Parallel runtime behavior passed CI on commit b32ef609.
-
-## Configuration and execution
-Prerequisites: Java 17, Maven, and Chrome/Firefox/Edge for UI tests.
-```bash
-mvn clean test -Dcucumber.filter.tags="@web or @api"
-mvn clean test -Dcucumber.filter.tags="@web"
-mvn clean test -Dcucumber.filter.tags="@api"
-mvn clean test -Dcucumber.filter.tags="@smoke"
-mvn test -Dbrowser=firefox -Dheadless=false
-mvn test -Dtimeout=20
-```
-| Property | Default |
-|---|---|
-| browser | chrome |
-| headless | true |
-| timeout | 15 seconds |
-| web.url | https://the-internet.herokuapp.com |
-| api.url | https://restful-booker.herokuapp.com |
-
-## CI and reporting
-GitHub Actions runs separate web and API workflows on push, pull request and manual dispatch. Each installs Java 17, runs Maven with the relevant tag and uploads HTML reports even after a failed test run.
-
-Reports: target/cucumber.html, target/cucumber.json, target/extent.html. Failure screenshots are attached to Cucumber scenarios.
-
-## Current limitations
-Core regression passed on commit b32ef609: 73 passed, one intentional skip. Full release acceptance still requires the evidence below. Public demo endpoints can be unavailable or reset data.
-
-## Common API client
-API step definitions call ApiClient directly. No application-specific client class is required. The generic send method supports query and path parameters; authentication is supplied via headers. Booking JSON payloads live in test resources. GET retries and shared operation exceptions are implemented. Mutating requests are not automatically retried.
-
-## Resilience
-- Retry.run provides bounded retries with interruption handling and preserves original causes in AutomationException.
-- UI visibleWithFallback(primary, alternatives...) uses explicit waits and retries transient lookup failures. Click itself is not replayed.
-- GET retries transport failures and HTTP 502/503/504; POST, PUT and PATCH are not replayed. Exhausted transient GET responses raise AutomationException.
-- Configure ui.retry.attempts (default 2) and api.retry.attempts (default 3).
-- This is deterministic fallback, not AI-based self-healing. UI action boundaries preserve exception causes.
-
-## Selenium Grid and CI parallel execution
-Local execution remains the default. Start the multi-browser Grid using `docker compose -f docker-compose.grid.yml up -d`. Wait for browser nodes to register at http://localhost:4444/ui before running:
-
-```bash
-mvn clean test -Dcucumber.filter.tags="@web" -Dexecution.mode=grid -Dgrid.url=http://localhost:4444 -Dbrowser=chrome -Dtest.threads=2
+    participant A as BookingApi
+    participant R as Restful Booker
+    participant B as Grid or local browser
+    S->>A: Create from booking.json
+    A->>R: POST /booking
+    R-->>A: ID and booking
+    A-->>S: BookingResponse
+    S->>B: Open the fixture with the ID
+    B->>R: GET /booking/{id}
+    R-->>B: Saved booking
+    B-->>S: Visible guest, price and dates
+    S->>S: Compare with input
 ```
 
-Use firefox or edge for other browsers. Stop the Grid using `docker compose -f docker-compose.grid.yml down`. Each node has two slots; overriding CPU-based limits requires sufficient host resources. GitHub Actions runs three independent standalone Grid services via browser matrix, two scenario workers per job, with separate report artifacts. API workflow remains independent. Concurrent sessions were verified in all three browser jobs on commit b32ef609.
+The browser visits `/ping` to establish the service origin, then renders [booking.js](src/test/resources/fixtures/booking.js) in that tab. The fixture inserts text with DOM APIs and reads the JSON itself. It tests integration with the public API and a test-owned view. It cannot certify an external booking website.
 
-```mermaid
-flowchart TD
- A[GitHub Actions] --> B[Chrome Grid job]
- A --> C[Firefox Grid job]
- A --> D[Edge Grid job]
- A --> E[Independent API workflow]
- B --> F[Two TestNG workers]
- C --> G[Two TestNG workers]
- D --> H[Two TestNG workers]
-```
+### Concurrency and recovery
 
-## Expanded UI framework
-UiActions now covers selection, keyboard/mouse, alerts, frames, windows, tables, upload, scrolling, screenshots and nested open shadow roots. WaitHelper centralizes explicit conditions. BasePage shares scenario-local actions. TestDataReader reads JSON/properties. Retry logs through Log4j2; Extent consumes Cucumber image attachments. ControlsPage and controls.feature exercise ten additional demo controls. FileHelper supports local completion and managed Grid transfer. Date picker, custom application widgets, accessibility and visual baselines require additional fixtures. Scenario retries and exception boundaries are implemented; parallel isolation passed CI.
+Each scenario has its own step objects. `DriverFactory` stores one browser per active UI thread. `TestHooks` captures a failure screenshot before teardown, and the factory clears its thread-local reference even if quit fails. The API-only runner starts no browser.
 
-## Quality validation
-The existing control suite is supplemented by deterministic radio, shadow DOM and fallback locator scenarios. FrameworkValidationTest checks retry recovery, exhaustion, permanent failures and screenshot comparison. CI installs axe-core 4.10.3 and runs the accessibility fixture. Local accessibility execution requires `npm install --no-save --ignore-scripts axe-core@4.10.3`. Visual regression is opt-in via `mvn test -Dcucumber.filter.tags="@visual"`; place a reviewed screenshot for the selected browser in visual-baselines/<browser>.png. Baselines are never automatically approved. This pixel comparator requires stable viewport, fonts and browser versions. Advanced controls and parallel isolation passed CI.
+An explicit wait can look up a replacement element if the original goes stale or is disabled. The final click happens once. REST Assured uses a fresh specification for each GET attempt. A transport exception or a 502, 503 or 504 response can trigger another GET. POST, PUT and PATCH each have one framework attempt. Use `@retryable` only on scenarios that can safely repeat.
 
-### Advanced controls and Grid downloads
-AdvancedControls supports native date inputs, exact autocomplete options and keyboard range controls. Managed Grid downloads require se:downloadsEnabled and a Grid node with managed downloads enabled. The @grid-download scenario validates downloaded content; CI includes it and publishes a consolidated browser test-count summary. Visual baseline approval remains manual. Custom calendars and application-specific controls require page-level adapters.
+## Runtime configuration
 
-### Remaining reliability features
-UI action boundaries now preserve exception causes using ExceptionHandler. Scenario retry defaults to zero; explicitly tag a safe scenario @retryable and pass -Dscenario.retry.count=1 (maximum two). Do not retry non-idempotent scenarios. ParallelGridTest uses two worker threads and barriers to assert simultaneous independent session IDs; CI enables it. Docker Compose enables managed downloads. Capture visual candidates with `mvn test -Dcucumber.filter.tags="@visual-candidate"`, review target/visual-candidates/<browser>.png, then copy an approved candidate to visual-baselines/<browser>.png. No baseline is automatically approved.
+| Setting | Default | Meaning |
+|---|---|---|
+| `browser` | `chrome` | Use `chrome`, `firefox` or `edge` in lowercase. |
+| `headless` | `true` | Set to `false` to inspect a local session. |
+| `execution.mode` | `local` | Select `grid` for RemoteWebDriver. |
+| `grid.url` | `http://localhost:4444` | Grid root with a working `/status` endpoint. |
+| `test.threads` | 4 | Parallel Cucumber workers. Web CI uses two per browser. |
+| `web.url` | `https://the-internet.herokuapp.com` | Login and controls service. |
+| `api.url` | `https://restful-booker.herokuapp.com` | Booking service. Use `BOOKER_USERNAME` and `BOOKER_PASSWORD` for private test environments. |
+| `timeout` | 15 seconds | Explicit element wait per lookup attempt. |
+| `api.timeout` | 20 seconds | HTTP connect, request and read timeouts. |
+| `ui.retry.attempts` / `api.retry.attempts` | 2 / 3 | Total attempts, including the first one. |
+| `scenario.retry.count` | 0 | Extra attempts for `@retryable`, capped at 2. |
+| `axe.path` | `node_modules/axe-core/axe.min.js` | Script used by `@accessibility` on the controls fixture. |
+| `visual.threshold` | 0.0001 | Maximum fraction of changed pixels, or 0.01%. Dimensions must match. |
+| `verify.grid.parallel` / `verify.grid.lifecycle` | `false` | Enable the named Grid tests explicitly on a dedicated Grid. |
+| `grid.lifecycle.cycles` | 20 | Number of sessions created and closed in the cleanup check. |
 
-## Release acceptance
-Core regression evidence: commit b32ef609, web run 48981901291, API run 48981900892. New acceptance workflow verifies actual scenario retry and runs OWASP dependency-check with CVSS >= 7 blocking. Configure NVD_API_KEY if needed for feed access. Web CI captures Extent report preview and visual candidates and performs 20 repeated Grid session lifecycle checks per browser. Review candidate PNGs before approving baselines. A generated preview is not human visual approval. Dependency audit covers Maven dependencies, not all container or OS packages. See ACCEPTANCE.md for evidence and limitations.
+See [run commands](README.md) and [acceptance evidence](ACCEPTANCE.md).

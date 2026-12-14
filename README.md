@@ -13,10 +13,18 @@ Write Gherkin scenarios for web UI and HTTP APIs. TestNG runs scenarios in paral
 Install JDK 17 and Maven 3.9.x and verify the Java version with `mvn -v`. Run from the project root. The quoted arguments work in PowerShell and Bash.
 
 ```sh
-mvn clean test "-Dtest=AutomationTest,ApiClientTest" "-Dcucumber.filter.tags=@api"
+mvn clean test "-Dtest=BookingApiTest,ApiClientTest"
 ```
 
 The suite runs three booking scenarios against [Restful Booker](https://restful-booker.herokuapp.com) and six local HTTP checks. It requires no browser. Each demo scenario creates its own booking. Updates use a token. The suite never deletes a booking. Use an isolated test service for real data.
+
+## Run the booking UI and API scenario
+
+```sh
+mvn clean test "-Dtest=BookingUiApiTest" "-Dbrowser=chrome"
+```
+
+REST Assured creates the booking. An independent browser request retrieves it by ID. Selenium checks the guest, dates and price in a [read-only demo view](src/test/resources/fixtures/booking.js) provided by this project. The public booking service supplies the data. Replace the demo view with your application's page object when adopting the framework.
 
 ## Run web tests
 
@@ -27,7 +35,7 @@ npm install --no-save --ignore-scripts axe-core@4.10.3
 mvn clean test "-Dtest=AutomationTest" "-Dcucumber.filter.tags=@web" "-Dbrowser=chrome"
 ```
 
-The web scenarios use [The Internet](https://the-internet.herokuapp.com) and a [local controls fixture](src/test/resources/fixtures/controls.html). A plain `mvn clean test` runs the web and API scenarios, plus framework tests. The two opt-in Grid tests report skips unless explicitly enabled.
+The web scenarios use [The Internet](https://the-internet.herokuapp.com) and a [local controls fixture](src/test/resources/fixtures/controls.html). A plain `mvn clean test` runs the web, API and integration scenarios, plus framework tests. The two opt-in Grid tests report skips unless explicitly enabled.
 
 | Run | Command |
 |---|---|
@@ -53,4 +61,4 @@ Replace `chrome` with `firefox` or `edge` to exercise another node. Use the pinn
 
 Open `target/extent.html` for an offline, expandable view of attempts, steps and failure screenshots. Open `target/cucumber.html` for the Cucumber view. Machine-readable results are in `target/cucumber.json` and `target/surefire-reports/`. A later Cucumber invocation replaces the HTML and JSON files. CI saves the regression results before running separate checks.
 
-Public demo services may reset or go offline. Changing `web.url` or `api.url` alone works only for a compatible application. Adapt the sample pages, steps, payloads and assertions before using a different application. The sample credentials are public demo values. Keep private credentials out of Gherkin, screenshots, logs and uploaded reports.
+Public demo services may reset or go offline. Changing `web.url` or `api.url` alone works only for a compatible application. Adapt the sample pages, steps, payloads and assertions before using a different application. The sample credentials are public demo values. For a compatible private service, set `BOOKER_USERNAME` and `BOOKER_PASSWORD` in your environment. Keep private credentials out of Gherkin, screenshots, logs and uploaded reports.

@@ -8,10 +8,13 @@ import org.openqa.selenium.remote.RemoteWebDriver;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+import java.lang.ref.WeakReference;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 
 /** Exercise a dedicated Grid and verify that every slot returns to idle after teardown. */
 public class GridLifecycleTest {
@@ -44,6 +47,46 @@ public class GridLifecycleTest {
         throw new AssertionError("Grid never reported a ready node with all slots free");
     }
 
+    /** Use a separate stack frame so the test does not itself keep the last driver alive. */
+    private WeakReference<RemoteWebDriver> exerciseSession(HashSet<String> sessions) {
+        try {
+            DriverFactory.start();
+            var driver = (RemoteWebDriver) DriverFactory.get();
+            Assert.assertTrue(sessions.add(driver.getSessionId().toString()), "Session reused");
+            driver.get("data:text/html,<title>Lifecycle</title>");
+            Assert.assertEquals(driver.getTitle(), "Lifecycle");
+            return new WeakReference<>(driver);
+        } finally {
+            DriverFactory.stop();
+        }
+    }
+
+    private long httpSelectors() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().matches("HttpClient-[0-9]+-SelectorManager"))
+                .count();
+    }
+
+    /** Only the isolated lifecycle test requests GC. Wait for asynchronous JDK client shutdown. */
+    private void checkRetention(List<WeakReference<RemoteWebDriver>> drivers, long baseline)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        long retained;
+        long selectors;
+        do {
+            System.gc();
+            Thread.sleep(500);
+            retained = drivers.stream().filter(ref -> ref.get() != null).count();
+            selectors = httpSelectors();
+            if (retained == 0 && selectors <= baseline) break;
+        } while (System.nanoTime() < deadline);
+        System.out.printf("After cleanup: retainedDrivers=%d selectors=%d baselineSelectors=%d threads=%d%n",
+                retained, selectors, baseline,
+                java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount());
+        Assert.assertEquals(retained, 0L, "WebDriver objects still reachable");
+        Assert.assertTrue(selectors <= baseline, "HTTP selector threads still active after quit");
+    }
+
     @Test
     public void repeatedCleanup() throws Exception {
         if (!Boolean.getBoolean("verify.grid.lifecycle"))
@@ -52,17 +95,11 @@ public class GridLifecycleTest {
         int cycles = Integer.parseInt(ConfigReader.get("grid.lifecycle.cycles", "20"));
         Assert.assertTrue(cycles > 0, "Use a positive number of cycles");
         int slots = awaitIdle();
+        long baseline = httpSelectors();
+        var drivers = new ArrayList<WeakReference<RemoteWebDriver>>();
         var sessions = new HashSet<String>();
         for (int i = 1; i <= cycles; i++) {
-            try {
-                DriverFactory.start();
-                var driver = (RemoteWebDriver) DriverFactory.get();
-                Assert.assertTrue(sessions.add(driver.getSessionId().toString()), "Session reused");
-                driver.get("data:text/html,<title>Lifecycle</title>");
-                Assert.assertEquals(driver.getTitle(), "Lifecycle");
-            } finally {
-                DriverFactory.stop();
-            }
+            drivers.add(exerciseSession(sessions));
             Assert.expectThrows(IllegalStateException.class, DriverFactory::get);
             Assert.assertEquals(awaitIdle(), slots, "Grid capacity changed after cycle " + i);
             if (i % 10 == 0 || i == cycles) {
@@ -77,6 +114,7 @@ public class GridLifecycleTest {
                         java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount());
             }
         }
+        checkRetention(drivers, baseline);
         System.out.printf(
                 "Lifecycle verified: %d distinct sessions, %d idle slots%n",
                 sessions.size(), slots);
