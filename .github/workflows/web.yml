@@ -8,13 +8,13 @@ on:
         description: Sessions per browser for a dedicated lifecycle check
         type: choice
         options: ['20', '50', '100']
-        default: '20'
+        default: '100'
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -126,7 +126,7 @@ jobs:
       - name: Validate repeated session cleanup
         if: always() && !cancelled()
         env:
-          CYCLES: ${{ inputs.lifecycle_cycles || '20' }}
+          CYCLES: ${{ inputs.lifecycle_cycles || '100' }}
         run: |
           set -o pipefail
           bash .github/scripts/maven.sh test -Dtest=GridLifecycleTest -Dverify.grid.lifecycle=true -Dgrid.lifecycle.cycles="$CYCLES" -Dexecution.mode=grid -Dbrowser=${{ matrix.browser }} | tee target/lifecycle.log
