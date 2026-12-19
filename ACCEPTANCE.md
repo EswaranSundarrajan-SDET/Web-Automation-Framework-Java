@@ -17,6 +17,10 @@ Use all three workflows for the same commit. GitHub displays the latest run of e
 
 The [extended Grid run](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/runs/49217852973) exercised 50 distinct sessions per browser before the package move. It restored both slots on every cycle. Its memory samples prompted the additional post-cleanup checks. These are bounded lifecycle tests. They do not certify indefinite uptime or profile browser-native memory.
 
+The production-certification pull request run on commit `3d01186fd8318b08931e673b51b1448a437dbc83` completed 100 distinct sessions per browser. Chrome, Firefox and Edge each restored both Grid slots, cleared the thread-local driver, returned to the 13–14 thread baseline, and retained zero driver references. Heap samples varied during execution (Chrome 15/23/26/16 MiB, Firefox 23/37/77/48 MiB, Edge 15/29/67/39 MiB at cycles 10/20/50/100). This is a stronger bounded test, not a long-duration leak guarantee.
+
+The NVD feed completed successfully on the production-certification run. The Sonatype OSS Index analyzer was disabled because its required credentials were not configured; this is a coverage limitation, not a clean OSS Index result. The NVD report contained only findings below the configured CVSS 7 blocking threshold, including bundled JavaScript findings and an OpenTelemetry CPE match requiring review. Do not treat the successful threshold gate as a zero-finding report.
+
 CI saves `web-reports-<browser>`, `booking-integration-<browser>`, `combined-ui-api`, `acceptance-images-<browser>`, `api-reports`, `retry-evidence` and `dependency-audit`. Download artifacts from the specific run before they expire. The generated demo reports contain scenario data and can include screenshots. Restrict artifact access before using private data.
 
 ### Reproduce the checks
