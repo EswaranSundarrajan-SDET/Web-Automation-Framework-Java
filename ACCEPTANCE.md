@@ -17,6 +17,10 @@ Use all three workflows for the same commit. GitHub displays the latest run of e
 
 The [extended Grid run](https://github.com/EswaranSundarrajan-SDET/Web-Automation-Framework-Java/actions/runs/49217852973) exercised 50 distinct sessions per browser before the package move. It restored both slots on every cycle. Its memory samples prompted the additional post-cleanup checks. These are bounded lifecycle tests. They do not certify indefinite uptime or profile browser-native memory.
 
+The production-certification pull request run on commit `3d01186fd8318b08931e673b51b1448a437dbc83` completed 100 distinct sessions per browser. Chrome, Firefox and Edge each restored both Grid slots, cleared the thread-local driver, returned to the 13–14 thread baseline, and retained zero driver references. Heap samples varied during execution (Chrome 15/23/26/16 MiB, Firefox 23/37/77/48 MiB, Edge 15/29/67/39 MiB at cycles 10/20/50/100). This is a stronger bounded test, not a long-duration leak guarantee.
+
+The NVD feed completed successfully on the production-certification run. The Sonatype OSS Index analyzer was disabled because its required credentials were not configured; this is a coverage limitation, not a clean OSS Index result. The NVD report contained only findings below the configured CVSS 7 blocking threshold, including bundled JavaScript findings and an OpenTelemetry CPE match requiring review. Do not treat the successful threshold gate as a zero-finding report.
+
 CI saves `web-reports-<browser>`, `booking-integration-<browser>`, `combined-ui-api`, `acceptance-images-<browser>`, `api-reports`, `retry-evidence` and `dependency-audit`. Download artifacts from the specific run before they expire. The generated demo reports contain scenario data and can include screenshots. Restrict artifact access before using private data.
 
 ### Reproduce the checks
@@ -40,3 +44,7 @@ The Maven test runtime loads only selected Java classes from ExtentReports 5.1.2
 [One scoped exception](config/dependency-check.xml) applies to CVE-2020-7746 in that excluded file only and expires on 15 March 2027. Reassess it before expiry or any reporter change. The audit still inspects the original archive. Lower-scoring findings remain visible, including other Spark assets, an unused Cucumber timeline component and an OpenTelemetry identification that [refers to the JavaScript package](https://github.com/advisories/GHSA-8988-4f7v-96qf). Review the JSON for the exact commit.
 
 Run through Maven for the filtered test classpath. A direct IDE TestNG launcher may load the complete upstream archive. The scan covers Maven dependencies. It does not cover every runner, OS, browser or container package. The optional Sonatype analyzer needs separate credentials. Cucumber 8 marks its TestNG adapter for future removal, so review the runner before any major Cucumber upgrade.
+
+## Security certification status
+
+The acceptance workflow requires the protected repository Actions secret `SONATYPE_GUIDE_PAT` and fails clearly when it is absent. Dependency-Check uses the Sonatype Guide compatibility API and passes the token through its environment-variable setting; the token is never committed. See [security review and remediation status](docs/security/SECURITY-REVIEW.md) for the exact CVE inventory, applicability questions, evidence requirements and completion checklist. A successful NVD threshold check is not a clean multi-source scan. Do not suppress findings without artifact- and version-specific evidence. Security certification remains pending until both NVD and authenticated Sonatype scans complete and every finding has a documented disposition.

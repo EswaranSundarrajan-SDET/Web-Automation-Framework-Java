@@ -191,6 +191,6 @@ An explicit wait can look up a replacement element if the original goes stale or
 | `axe.path` | `node_modules/axe-core/axe.min.js` | Script used by `@accessibility` on the controls fixture. |
 | `visual.threshold` | 0.0001 | Maximum fraction of changed pixels, or 0.01%. Dimensions must match. |
 | `verify.grid.parallel` / `verify.grid.lifecycle` | `false` | Enable the named Grid tests explicitly on a dedicated Grid. |
-| `grid.lifecycle.cycles` | 20 | Number of sessions created and closed in the cleanup check. |
+| `grid.lifecycle.cycles` | 100 in the CI web workflow; 20 for the earlier baseline run | Number of sessions created and closed in the cleanup check. The workflow supports 20, 50 or 100 cycles.
 
 See [run commands](README.md) and [acceptance evidence](ACCEPTANCE.md).
