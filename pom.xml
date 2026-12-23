@@ -139,6 +139,10 @@
         <configuration>
           <failBuildOnCVSS>7</failBuildOnCVSS>
           <failOnError>true</failOnError>
+          <!-- Sonatype Guide PAT is supplied only by the protected GitHub Actions secret. -->
+          <ossIndexAnalyzerEnabled>true</ossIndexAnalyzerEnabled>
+          <ossIndexAnalyzerUrl>https://api.guide.sonatype.com</ossIndexAnalyzerUrl>
+          <ossIndexPasswordEnvironmentVariable>SONATYPE_GUIDE_PAT</ossIndexPasswordEnvironmentVariable>
           <skipTestScope>false</skipTestScope>
           <suppressionFiles>
             <suppressionFile>${project.basedir}/config/dependency-check.xml</suppressionFile>
