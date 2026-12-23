@@ -44,8 +44,18 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Check runtime and test dependencies against the NVD
-        run: bash .github/scripts/maven.sh test -Dtest=ExtentHtmlTest org.owasp:dependency-check-maven:check
+      - name: Require Sonatype Guide credentials
+        env:
+          SONATYPE_GUIDE_PAT: ${{ secrets.SONATYPE_GUIDE_PAT }}
+        run: |
+          if [[ -z "${SONATYPE_GUIDE_PAT:-}" ]]; then
+            echo "SONATYPE_GUIDE_PAT repository Actions secret is required for complete dependency certification." >&2
+            exit 1
+          fi
+      - name: Check runtime and test dependencies against NVD and Sonatype Guide
+        env:
+          SONATYPE_GUIDE_PAT: ${{ secrets.SONATYPE_GUIDE_PAT }}
+        run: bash .github/scripts/maven.sh test -Dtest=ExtentHtmlTest org.owasp:dependency-check-maven:check -DossIndexAnalyzerEnabled=true -DossIndexAnalyzerUrl=https://api.guide.sonatype.com -DossIndexPasswordEnvironmentVariable=SONATYPE_GUIDE_PAT
       - name: Summarize dependency findings
         if: always()
         run: |
